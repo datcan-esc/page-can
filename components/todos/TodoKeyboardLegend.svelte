@@ -10,6 +10,7 @@
     <kbd class="shortcut-hint">j/k</kbd> gez ·
     <kbd class="shortcut-hint">x</kbd> tamamla ·
     <kbd class="shortcut-hint">e</kbd> düzenle ·
-    <kbd class="shortcut-hint">⌫</kbd> sil
+    <kbd class="shortcut-hint">⌫</kbd> sil ·
+    <kbd class="shortcut-hint">/</kbd> ara
   </p>
 {/if}

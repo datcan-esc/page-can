@@ -21,28 +21,42 @@
   left: 0;
   display: grid;
   width: max-content;
-  max-width: min(100%, 240px);
+  max-width: min(100%, 360px);
   max-height: 220px;
-  gap: 2px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   overflow-y: auto;
   color: var(--text);
-  background: color-mix(in srgb, rgb(var(--card-rgb)) 97%, var(--page-bg));
-  border: 1px solid var(--card-border);
+  background: var(--floating-bg);
+  border: 1px solid var(--floating-border);
   border-radius: var(--radius-control);
-  box-shadow:
-    inset 0 1px rgb(255 255 255 / 4%),
-    0 12px 30px rgb(0 0 0 / 32%);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  box-shadow: var(--floating-shadow);
+  -webkit-backdrop-filter: blur(var(--floating-blur));
+  backdrop-filter: blur(var(--floating-blur));
   scrollbar-color: var(--separator) transparent;
   scrollbar-width: thin;
 }
 
-.todo-tag-suggestion.chip {
-  --chip-max-width: 220px;
+.todo-tag-suggestion.button {
   width: 100%;
   justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--card-text);
+  font-size: var(--type-sm);
+  font-weight: var(--weight-body);
+  border-radius: var(--radius-sm);
+}
+
+.todo-tag-suggestion[aria-selected="true"] {
+  background: var(--card-surface-active);
+  outline: 1px solid var(--floating-border);
+  outline-offset: -1px;
+}
+
+.todo-tag-suggestion--create.button {
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--floating-border);
 }
 
 .todo-edit-field {

@@ -111,6 +111,7 @@
       </Chip>
     {/each}
   </div>
+  <slot name="management" />
   <ShortcutHint
     shortcut={`${shortcutModifierLabel} ←→ · ↑↓`}
     visible={showShortcutHint}
