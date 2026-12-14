@@ -26,14 +26,14 @@
 }
 
 /* Folder colour palette, shared by sidebar dots and menu swatches. */
-[data-folder-color] { --folder-tone: color-mix(in srgb, var(--text) 55%, var(--muted)); }
-[data-folder-color="blue"] { --folder-tone: #69a9ff; }
-[data-folder-color="purple"] { --folder-tone: #aa92ff; }
-[data-folder-color="pink"] { --folder-tone: #f083c0; }
-[data-folder-color="red"] { --folder-tone: #ff7770; }
-[data-folder-color="orange"] { --folder-tone: #f3a35b; }
-[data-folder-color="yellow"] { --folder-tone: #e5c25b; }
-[data-folder-color="green"] { --folder-tone: #62c88a; }
+[data-folder-color] { --folder-tone: var(--tone-neutral); }
+[data-folder-color="blue"] { --folder-tone: var(--tone-blue); }
+[data-folder-color="purple"] { --folder-tone: var(--tone-purple); }
+[data-folder-color="pink"] { --folder-tone: var(--tone-pink); }
+[data-folder-color="red"] { --folder-tone: var(--tone-red); }
+[data-folder-color="orange"] { --folder-tone: var(--tone-orange); }
+[data-folder-color="yellow"] { --folder-tone: var(--tone-yellow); }
+[data-folder-color="green"] { --folder-tone: var(--tone-green); }
 
 .notes-panel kbd {
   padding: 1px 5px;
