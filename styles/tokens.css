@@ -31,6 +31,8 @@
   --mask-opaque: #000000; /* Fully opaque alpha-mask stop, in both themes. */
   --secondary: #8e8e93;
   --danger: #ff6961;
+  --success: #32d74b;
+  --warning: #ffb340;
   --page-bg: #0a0a0b;
 
   --card-rgb: 23 23 25;
@@ -97,6 +99,8 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --success: #248a3d;
+  --warning: #b25000;
   --text: #1c1c1e;
   --muted: #5c5c63;
   --page-bg: #f2f2f7;

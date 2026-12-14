@@ -30,6 +30,13 @@ class NotesState {
   store = $state<NotesStore>(structuredClone(EMPTY_NOTES_STORE));
   loaded = $state(false);
   saveError = $state('');
+  /**
+   * 'pending': typed but not yet written; 'saved': last write succeeded
+   * (shown briefly as success); 'idle': nothing to report.
+   */
+  saveStatus = $state<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
+  /** Explorer folders the user has opened; kept for the lifetime of the tab. */
+  expandedFolders = $state<Set<string>>(new Set());
   /** Note currently being typed into; protected from remote overwrites. */
   editingId: string | null = null;
 
@@ -141,7 +148,11 @@ class NotesState {
       void this.persist();
       return;
     }
-    this.saveTimer = setTimeout(() => void this.persist(), SAVE_DELAY_MS);
+    this.saveStatus = 'pending';
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      void this.persist();
+    }, SAVE_DELAY_MS);
   }
 
   flush = () => {
@@ -151,13 +162,24 @@ class NotesState {
     void this.persist();
   };
 
+  private savedTimer: ReturnType<typeof setTimeout> | null = null;
+
   private async persist() {
     const snapshot = this.snapshot();
     this.lastWritten = JSON.stringify(snapshot);
+    this.saveStatus = 'saving';
     try {
       await saveNotesStore(snapshot);
       this.saveError = '';
+      // A newer edit may have queued while we were writing.
+      if (this.saveTimer) return;
+      this.saveStatus = 'saved';
+      if (this.savedTimer) clearTimeout(this.savedTimer);
+      this.savedTimer = setTimeout(() => {
+        if (this.saveStatus === 'saved') this.saveStatus = 'idle';
+      }, 2_500);
     } catch (error) {
+      this.saveStatus = 'error';
       this.saveError = error instanceof Error && /quota/iu.test(error.message)
         ? 'Depolama alanı doldu. Not kaydedilemedi.'
         : 'Not kaydedilemedi.';

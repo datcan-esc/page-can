@@ -133,3 +133,43 @@ test('not deposu', async (t) => {
     assert.equal(loaded.lastNoteId, store.notes[0].id);
   });
 });
+
+test('not ağacı', async (t) => {
+  const server = await createServer({
+    configFile: false,
+    appType: 'custom',
+    resolve: { alias: { 'wxt/browser': fileURLToPath(new URL('./browser.mock.mjs', import.meta.url)) } },
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  t.after(() => server.close());
+  const { buildNotesTree } = await server.ssrLoadModule('/lib/notes-tree.ts');
+  const note = (id, body, folderId = null, updatedAt = 1, pinned = false) =>
+    ({ id, body, folderId, pinned, createdAt: 1, updatedAt });
+  const store = {
+    folders: [{ id: 'f2', name: 'Zeta', color: 'neutral' }, { id: 'f1', name: 'Alfa', color: 'blue' }],
+    notes: [
+      note('a', 'Alfa notu', 'f1', 5),
+      note('b', 'Beta', 'f1', 9),
+      note('c', 'Gevşek not', null, 3),
+      note('d', 'Zeta içi', 'f2', 4),
+      note('e', 'Sabit', null, 1, true),
+    ],
+  };
+  const shape = (rows) => rows.map((row) => (row.kind === 'folder'
+    ? `[${row.folder.name}${row.expanded ? ' v' : ' >'} ${row.count}]`
+    : `${'  '.repeat(row.depth)}${row.note.id}`));
+
+  await t.test('klasörler önce ve alfabetik; kapalı klasörün notları görünmez', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set())), ['[Alfa > 2]', '[Zeta > 1]', 'e', 'c']);
+  });
+
+  await t.test('açık klasörde notlar sabitlenen ve en yeni önce, girintili', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set(['f1']))), ['[Alfa v 2]', '  b', '  a', '[Zeta > 1]', 'e', 'c']);
+  });
+
+  await t.test('arama eşleşen klasörleri açar, eşleşmeyenleri gizler', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'ici')), ['[Zeta v 1]', '  d']);
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'alfa')), ['[Alfa v 2]', '  b', '  a']);
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'gevsek')), ['c']);
+  });
+});

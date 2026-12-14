@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
-  import { searchNotes, type Note, type NoteFolder } from '../../lib/notes-store';
+  import type { NoteFolder } from '../../lib/notes-store';
+  import { buildNotesTree } from '../../lib/notes-tree';
   import { exportNotesToFolder, pickFolder, supportsFolderAccess } from '../../lib/notes-transfer';
   import Dialog from '../ui/Dialog.svelte';
   import NotesEditor from './NotesEditor.svelte';
-  import NotesSidebar from './NotesSidebar.svelte';
-  import type { NotesFilter } from './notes-format';
+  import NotesExplorer from './NotesExplorer.svelte';
   import { notesState } from './notes-state.svelte';
   import './notes.css';
 
@@ -18,57 +18,26 @@
     initialNoteId?: string;
   } = $props();
 
-  let sidebar = $state<NotesSidebar>();
+  let explorer = $state<NotesExplorer>();
   let editor = $state<NotesEditor>();
-  let filter = $state<NotesFilter>({ kind: 'all' });
   let query = $state('');
   let selectedId = $state<string | null>(null);
   let toast = $state<{ text: string; undo?: () => void } | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   const store = $derived(notesState.store);
-  const sorted = $derived(notesState.sorted);
-  const folderCounts = $derived(countByFolder(store.notes));
-  const looseCount = $derived(store.notes.filter((note) => !note.folderId).length);
-  const visible = $derived(searchNotes(
-    sorted.filter((note) =>
-      filter.kind === 'all'
-      || (filter.kind === 'loose' && !note.folderId)
-      || (filter.kind === 'folder' && note.folderId === filter.id)),
-    query,
-  ));
   const selected = $derived(store.notes.find((note) => note.id === selectedId) ?? null);
-
-  $effect(() => {
-    const current = filter;
-    if (current.kind === 'folder' && !store.folders.some((folder) => folder.id === current.id)) {
-      filter = { kind: 'all' };
-    }
-  });
-
-  function countByFolder(notes: Note[]): Map<string, number> {
-    const counts = new Map<string, number>();
-    for (const note of notes) {
-      if (note.folderId) counts.set(note.folderId, (counts.get(note.folderId) ?? 0) + 1);
-    }
-    return counts;
-  }
 
   onMount(async () => {
     await notesState.start();
-    const store = notesState.store;
-    const sorted = notesState.sorted;
     if (initialNoteId === 'new') {
-      createNote();
+      createNote(null);
       return;
     }
-    const preferred = initialNoteId || store.lastNoteId;
-    const initial = store.notes.find((note) => note.id === preferred) ?? sorted[0] ?? null;
-    if (initial) {
-      select(initial.id, true);
-    } else {
-      createNote();
-    }
+    const preferred = initialNoteId || notesState.store.lastNoteId;
+    const initial = notesState.store.notes.find((note) => note.id === preferred) ?? notesState.sorted[0] ?? null;
+    if (initial) select(initial.id, true);
+    else createNote(null);
   });
 
   onDestroy(() => {
@@ -77,7 +46,7 @@
     if (toastTimer) clearTimeout(toastTimer);
   });
 
-  /** Empty notes are thrown away when you leave them, so "Yeni not" never piles up. */
+  /** Empty notes are thrown away when you leave them, so blank notes never pile up. */
   function dropIfEmpty(id: string | null) {
     const note = id ? notesState.store.notes.find((item) => item.id === id) : null;
     if (note && !note.body.trim()) notesState.remove(note.id);
@@ -87,44 +56,47 @@
     if (id !== selectedId) dropIfEmpty(selectedId);
     selectedId = id;
     notesState.setLast(id);
-    if (focusEditor) editor?.focus(true);
+    explorer?.reveal(id);
+    if (focusEditor) void tick().then(() => editor?.focus('auto'));
   }
 
-  function createNote() {
+  function createNote(folderId: string | null | undefined) {
     dropIfEmpty(selectedId);
-    const folderId = filter.kind === 'folder' ? filter.id : null;
+    // ⌘N creates next to the current note, like a file explorer.
+    const target = folderId === undefined ? selected?.folderId ?? null : folderId;
     query = '';
-    const note = notesState.create(folderId);
+    const note = notesState.create(target);
     selectedId = note.id;
-    void tick().then(() => editor?.focus());
+    explorer?.reveal(note.id);
+    void tick().then(() => editor?.focus('title'));
   }
 
   function deleteNote(id: string) {
-    const index = visible.findIndex((note) => note.id === id);
+    const order = buildNotesTree(notesState.store, notesState.expandedFolders, query)
+      .flatMap((row) => (row.kind === 'note' ? [row.note.id] : []));
+    const index = order.indexOf(id);
     const removed = notesState.remove(id);
     if (!removed) return;
     if (selectedId === id) {
-      const remaining = visible.filter((note) => note.id !== id);
-      selectedId = (remaining[index] ?? remaining[index - 1] ?? null)?.id ?? null;
+      const remaining = order.filter((item) => item !== id);
+      selectedId = remaining[index] ?? remaining[index - 1] ?? null;
     }
     if (removed.body.trim()) {
       showToast('Not silindi', () => {
         notesState.restore(removed);
         selectedId = removed.id;
+        explorer?.reveal(removed.id);
       });
     }
   }
 
   function deleteFolder(folder: NoteFolder) {
-    const count = folderCounts.get(folder.id) ?? 0;
+    const count = notesState.store.notes.filter((note) => note.folderId === folder.id).length;
     const snapshot = notesState.snapshot();
     notesState.removeFolder(folder.id);
     showToast(
-      count ? `“${folder.name}” silindi, ${count} not Klasörsüz'e taşındı` : `“${folder.name}” silindi`,
-      () => {
-        // Restoring the whole snapshot is safe: it was taken a moment ago.
-        notesState.restoreSnapshot(snapshot);
-      },
+      count ? `“${folder.name}” silindi · ${count} not Klasörsüz'e taşındı` : `“${folder.name}” silindi`,
+      () => notesState.restoreSnapshot(snapshot),
     );
   }
 
@@ -155,28 +127,32 @@
     toast = null;
   }
 
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing) return;
-    const mod = event.metaKey || event.ctrlKey;
-    const key = event.key.toLocaleLowerCase('tr-TR');
-    if (mod && key === 'n') {
-      event.preventDefault();
-      createNote();
-    } else if (mod && key === 'f') {
-      event.preventDefault();
-      sidebar?.focusSearch();
-    } else if (mod && key === 'z' && toast?.undo && !isTyping(event.target)) {
-      event.preventDefault();
-      undoToast();
-    } else if (mod && event.shiftKey && key === 'p' && selected) {
-      event.preventDefault();
-      notesState.togglePin(selected.id);
-    }
-  }
-
   function isTyping(target: EventTarget | null): boolean {
     return target instanceof HTMLElement
       && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (!mod) return;
+    const key = event.key.toLocaleLowerCase('en-US');
+    if (key === 'n' && !event.shiftKey) {
+      event.preventDefault();
+      createNote(undefined);
+    } else if (key === 'n' && event.shiftKey) {
+      event.preventDefault();
+      void explorer?.startFolderCreate();
+    } else if (key === 'f') {
+      event.preventDefault();
+      explorer?.focusSearch();
+    } else if (key === 'z' && toast?.undo && !isTyping(event.target)) {
+      event.preventDefault();
+      undoToast();
+    } else if (event.shiftKey && key === 'p' && selected) {
+      event.preventDefault();
+      notesState.togglePin(selected.id);
+    }
   }
 </script>
 
@@ -185,26 +161,20 @@
 <Dialog bare title="Notlar" class="notes-panel" backdropClass="notes-backdrop" {onClose}>
   <h2 class="visually-hidden">Notlar</h2>
   <div class="notes-workspace">
-    <NotesSidebar
-      bind:this={sidebar}
+    <NotesExplorer
+      bind:this={explorer}
+      bind:expanded={notesState.expandedFolders}
       bind:query
-      notes={visible}
-      folders={store.folders}
-      {filter}
+      {store}
       {selectedId}
-      allCount={store.notes.length}
-      {looseCount}
-      {folderCounts}
-      onFilter={(next) => (filter = next)}
       onSelect={select}
-      onCreate={createNote}
-      onDelete={deleteNote}
-      onCreateFolder={(name) => {
-        const folder = notesState.createFolder(name);
-        filter = { kind: 'folder', id: folder.id };
-      }}
+      onCreateNote={createNote}
+      onDeleteNote={deleteNote}
+      onTogglePin={(id) => notesState.togglePin(id)}
+      onMoveNote={(id, folderId) => notesState.move(id, folderId)}
+      onCreateFolder={(name) => notesState.createFolder(name)}
       onRenameFolder={(id, name) => notesState.updateFolder(id, { name })}
-      onFolderColor={(folder, color) => notesState.updateFolder(folder.id, { color })}
+      onFolderColor={(id, color) => notesState.updateFolder(id, { color })}
       onDeleteFolder={deleteFolder}
       onExport={() => void exportNotes()}
     />
@@ -212,14 +182,19 @@
       bind:this={editor}
       note={selected}
       folders={store.folders}
+      saveStatus={notesState.saveStatus}
       saveError={notesState.saveError}
-      onInput={(body) => selected && notesState.edit(selected.id, body)}
-      onMove={(folderId) => selected && notesState.move(selected.id, folderId)}
-      onTogglePin={() => selected && notesState.togglePin(selected.id)}
-      onDelete={() => selected && deleteNote(selected.id)}
-      onCreate={createNote}
+      onInput={(body) => { if (selected) notesState.edit(selected.id, body); }}
+      onMove={(folderId) => {
+        if (!selected) return;
+        notesState.move(selected.id, folderId);
+        explorer?.reveal(selected.id);
+      }}
+      onTogglePin={() => { if (selected) notesState.togglePin(selected.id); }}
+      onDelete={() => { if (selected) deleteNote(selected.id); }}
+      onCreate={() => createNote(null)}
       {onClose}
-      onEscape={() => void sidebar?.focusSelected()}
+      onEscape={() => void explorer?.focusTree()}
     />
   </div>
 
