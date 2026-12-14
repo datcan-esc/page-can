@@ -21,9 +21,10 @@
   left: 0;
   display: grid;
   width: max-content;
+  min-width: 220px;
   max-width: min(100%, 360px);
-  max-height: 220px;
-  gap: var(--space-1);
+  max-height: 240px;
+  gap: 1px;
   padding: var(--space-1);
   overflow-y: auto;
   color: var(--text);
@@ -39,9 +40,13 @@
 
 .todo-tag-suggestion.button {
   width: 100%;
+  min-height: 30px;
   justify-content: flex-start;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   color: var(--card-text);
   font-size: var(--type-sm);
   font-weight: var(--weight-body);
@@ -49,14 +54,14 @@
 }
 
 .todo-tag-suggestion[aria-selected="true"] {
-  background: var(--card-surface-active);
-  outline: 1px solid var(--floating-border);
-  outline-offset: -1px;
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 .todo-tag-suggestion--create.button {
   margin-top: var(--space-1);
-  border-top: 1px solid var(--floating-border);
+  color: var(--muted);
+  box-shadow: 0 -1px var(--floating-border);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 .todo-edit-field {
@@ -72,3 +77,6 @@
   top: calc(100% + 5px);
   bottom: auto;
 }
+
+/* Our own clear button replaces the browser's search cancel "x". */
+.todo-entry input[type="search"]::-webkit-search-cancel-button { display: none; }
