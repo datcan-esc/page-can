@@ -6,6 +6,7 @@
   export let divider = false;
   export let actionsVisible = false;
   export let actionsOverlay = false;
+  export let role = 'listitem';
   let className = '';
   export { className as class };
 </script>
@@ -19,7 +20,7 @@
   class:actions-visible={actionsVisible}
   class:actions-overlay={actionsOverlay}
   class={`list-item ${className}`.trim()}
-  role="listitem"
+  {role}
 >
   {#if $$slots.leading}<div class="list-item__leading"><slot name="leading" /></div>{/if}
   <div class="list-item__content"><slot /></div>

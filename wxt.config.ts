@@ -14,6 +14,7 @@ export default defineConfig({
       'idle',
       'favicon',
       'scripting',
+      'unlimitedStorage',
     ],
     host_permissions: [
       'https://www.youtube.com/*',

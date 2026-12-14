@@ -1,0 +1,122 @@
+.notes-card .card__action { gap: 2px; }
+
+.notes-card .card__body {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.notes-quick {
+  position: relative;
+  display: block;
+}
+
+.notes-quick textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--control-height);
+  max-height: 120px;
+  padding: 10px 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-title);
+  line-height: 1.35;
+  background: var(--surface-soft);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  outline: none;
+  resize: none;
+  field-sizing: content;
+}
+
+.notes-quick textarea:focus-visible { outline: none; }
+
+.notes-quick textarea:focus {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.notes-quick textarea::placeholder { color: var(--muted); }
+
+.notes-quick__hint.shortcut-hint {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+}
+
+.notes-card__list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  margin: 0 -6px;
+}
+
+.notes-card__item {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 6px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.notes-card__item + .notes-card__item { box-shadow: 0 -1px var(--separator); }
+.notes-card__item:hover { background: var(--surface-hover); box-shadow: none; }
+.notes-card__item:hover + .notes-card__item { box-shadow: none; }
+
+.notes-card__title {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-card__title svg { flex: 0 0 auto; color: var(--primary); }
+
+.notes-card__preview,
+.notes-card__time {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--type-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-card__time { font-variant-numeric: tabular-nums; }
+
+.notes-card__empty {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  text-align: center;
+}
+
+.notes-card__more {
+  justify-self: center;
+  margin-top: 6px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-body);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.notes-card__more:hover { color: var(--text); background: var(--surface-hover); }

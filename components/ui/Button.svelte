@@ -1,6 +1,6 @@
 <script context="module" lang="ts">
   export type ButtonVariant = 'default' | 'ghost' | 'outlined' | 'plain';
-  export type ButtonSize = 'sm' | 'md';
+  export type ButtonSize = 'xs' | 'sm' | 'md';
   export type ButtonTone = 'neutral' | 'primary' | 'danger';
 </script>
 

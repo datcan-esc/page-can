@@ -7,14 +7,14 @@
   import FolderAppDialog from '../../components/favorites/FolderAppDialog.svelte';
   import FavoriteDialog from '../../components/favorites/FavoriteDialog.svelte';
   import FavoriteGrid from '../../components/favorites/FavoriteGrid.svelte';
-  import FocusCard from '../../components/focus/FocusCard.svelte';
+  import FocusChip from '../../components/focus/FocusChip.svelte';
   import FocusSettingsDialog from '../../components/focus/FocusSettingsDialog.svelte';
   import MediaPlayer from '../../components/media/MediaPlayer.svelte';
   import MediaSettingsDialog from '../../components/media/MediaSettingsDialog.svelte';
+  import NotesCard from '../../components/notes/NotesCard.svelte';
   import NotesDialog from '../../components/notes/NotesDialog.svelte';
   import SettingsDialog from '../../components/settings/SettingsDialog.svelte';
   import ClockCard from '../../components/shell/ClockCard.svelte';
-  import StatsCard from '../../components/stats/StatsCard.svelte';
   import StatsDetailDialog from '../../components/stats/StatsDetailDialog.svelte';
   import TodoCard from '../../components/todos/TodoCard.svelte';
   import TodosDialog from '../../components/todos/TodosDialog.svelte';
@@ -29,11 +29,6 @@
     requestTimerReconciliation,
     toggleTimer,
   } from '../../lib/pomodoro';
-  import {
-    NOTES_UI_STATE_KEY,
-    loadNotesUiState,
-    normalizeNotesUiState,
-  } from '../../lib/note-preferences';
   import { setDailyFocusSeconds } from '../../lib/stats';
   import { cycleTodoTagFilter } from '../../lib/todos';
   import {
@@ -134,7 +129,8 @@
   let todoFocusRequest = 0;
   let todoRowsFocusRequest = 0;
   let clockInterval: number | undefined;
-  let hasNotes = false;
+  let notesTarget = '';
+  let focusPanelOpen = false;
 
   $: if (selectedTodoTagId && !todoTags.some((tag) => tag.id === selectedTodoTagId)) {
     selectedTodoTagId = '';
@@ -471,6 +467,12 @@
     if (monthlyStatsLoaded) monthlyStats = statsInRange(stats, localMonthRange());
   }
 
+  function openNotes(target: string) {
+    notesTarget = target;
+    focusPanelOpen = false;
+    activeDialog = 'notes';
+  }
+
   function closeStatsDialog() {
     statsLoadVersion += 1;
     statsLoading = false;
@@ -620,9 +622,6 @@
         if (monthlyStatsLoaded) monthlyStats = statsInRange(value, localMonthRange());
       }));
     }
-    if (changes[NOTES_UI_STATE_KEY]) {
-      hasNotes = normalizeNotesUiState(changes[NOTES_UI_STATE_KEY].newValue).hasNotes;
-    }
     await Promise.all(tasks);
   }
 
@@ -669,7 +668,6 @@
         loadTimer(),
         loadStatsRange(localWeekRange()),
         loadRecentBookmarks(),
-        loadNotesUiState(),
         refreshWallpaper(),
       ]);
 
@@ -679,7 +677,6 @@
       applyInitialResult(results[3], (value) => { timer = value; });
       applyInitialResult(results[4], (value) => { weeklyStats = value; });
       applyInitialResult(results[5], (value) => { recentBookmarks = value; });
-      applyInitialResult(results[6], (value) => { hasNotes = value.hasNotes; });
       markInitialLoadErrors(results);
       loaded = true;
 
@@ -735,14 +732,15 @@
     <header class="topbar">
       <ClockCard time={timeLabel} date={dateLabel} />
       <div class="topbar-actions">
-        <IconButton
-          label="Not defterini aç"
-          title="Not defteri"
-          class={`settings-button notes-button ${hasNotes ? 'notes-button--filled' : ''}`}
-          onclick={() => (activeDialog = 'notes')}
-        >
-          <Icon name="text" size={17} />
-        </IconButton>
+        <FocusChip
+          bind:open={focusPanelOpen}
+          {timer}
+          {settings}
+          {showShortcutHints}
+          onTimerChange={(next) => (timer = next)}
+          onOpenSettings={() => { focusPanelOpen = false; activeDialog = 'pomodoro'; }}
+          onOpenStats={() => void openStatsDialog()}
+        />
         <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => (activeDialog = 'settings')}>
           <Icon name="sliders" size={17} />
         </IconButton>
@@ -769,22 +767,6 @@
       </div>
 
       <div class="dashboard-column dashboard-column--center">
-        <FocusCard
-          {timer}
-          {settings}
-          {showShortcutHints}
-          onTimerChange={(next) => (timer = next)}
-          onOpenSettings={() => (activeDialog = 'pomodoro')}
-        />
-        <StatsCard stats={weeklyStats} {timer} onShowDetails={() => void openStatsDialog()} />
-      </div>
-
-      <div class="dashboard-column dashboard-column--right">
-        <MediaPlayer
-          shortcut={settings.media.shortcut}
-          {showShortcutHints}
-          onOpenSettings={() => (activeDialog = 'media')}
-        />
         <TodoCard
           todos={activeTodos}
           tags={todoTags}
@@ -801,6 +783,15 @@
           onFilterChange={selectTodoFilter}
           onShowAll={(tagId) => void openTodosDialog(tagId)}
         />
+      </div>
+
+      <div class="dashboard-column dashboard-column--right">
+        <MediaPlayer
+          shortcut={settings.media.shortcut}
+          {showShortcutHints}
+          onOpenSettings={() => (activeDialog = 'media')}
+        />
+        <NotesCard {showShortcutHints} onOpen={openNotes} />
       </div>
     </div>
   </main>
@@ -856,10 +847,7 @@
 {/if}
 
 {#if activeDialog === 'notes'}
-  <NotesDialog
-    onClose={() => (activeDialog = null)}
-    onPresenceChange={(value) => (hasNotes = value)}
-  />
+  <NotesDialog initialNoteId={notesTarget} onClose={() => (activeDialog = null)} />
 {/if}
 
 {#if activeDialog === 'favorite'}

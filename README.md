@@ -17,7 +17,8 @@
 - Haftanın en yüksek gününe göre saat çizgileri üreten, gerçek geçen süreyi kaydeden haftalık ve aylık odak istatistikleri
 - Aylık görünümden hatalı günlük odak toplamını düzenleme veya silme
 - Kalıcı ve renk kodlu çoklu etiketler, klavye kontrollü etiket önerileri ve filtrelerle birlikte yapılacaklar/tamamlananlar görünümleri
-- Kullanıcının seçtiği klasörde gerçek `.txt` dosyaları oluşturan; klasör tabanlı kategori, otomatik kayıt, dış düzenleme çakışması ve kurtarma taslağı destekli not defteri
+- Uzantı içinde saklanan, izin istemeyen not defteri: ilk satır başlık olur, renkli klasörler, sabitleme, arama, silmede geri alma, açık sekmeler arasında anlık eşitleme ve isteğe bağlı `.md` olarak klasöre dışa aktarma
+- Pomodoro üst barda küçük bir sayaç çipi olarak durur; tıklayınca tam sayaç paneli açılır
 - Açık, koyu ve sistem teması
 - Vurgu, yüksek kontrastlı secondary metin, kart ve isteğe bağlı border rengi
 - Kart opaklığı ve blur ayarı
@@ -33,8 +34,8 @@
 - Manifest V3
 - Sade CSS
 - `chrome.storage.sync` ve `chrome.storage.local`
-- Wallpaper ve not klasörü handle'ı için IndexedDB
-- Yerel notlar için File System Access API
+- Wallpaper için IndexedDB
+- Not dışa aktarma için File System Access API (yalnızca kullanıcı istediğinde)
 - Arka plan timer takibi için `chrome.alarms`
 
 Harici font, state kütüphanesi, grafik kütüphanesi veya uzaktan çalışan kod kullanılmaz.
@@ -116,14 +117,12 @@ npm run zip
 | Tema, pomodoro ve medya kısayolu | `chrome.storage.sync` |
 | Favoriler, aktif/tamamlanan görevler, kalıcı todo etiketleri, timer ve istatistikler | `chrome.storage.local` |
 | Optimize edilmiş wallpaper | IndexedDB |
-| Not içerikleri ve kategorileri | Kullanıcının seçtiği yerel klasörde `.txt` dosyaları ve alt klasörler |
-| Not klasörü bağlantısı ve tek aktif kurtarma taslağı | IndexedDB |
-| Son açılan not ve klasör renkleri gibi küçük arayüz tercihleri | `chrome.storage.local` |
+| Notlar ve not klasörleri | `chrome.storage.local` (`notesStore`) |
 | Tarayıcı yer imleri | Yalnızca `chrome.bookmarks` üzerinden okunur |
 
 Wallpaper cihazdan dışarı gönderilmez. Seçilen fotoğraf en fazla 3840×2160 sınırına küçültülür, WebP olarak sıkıştırılır ve yerel IndexedDB içinde saklanır.
 
-Not defteri yalnızca kullanıcının sistem klasör seçicisinde açıkça bağladığı klasöre erişir. Ana klasördeki `.txt` dosyaları “Kategorisiz”, doğrudan alt klasörler ise kategori olarak görünür. Not gövdeleri tarayıcı storage'ına taşınmaz; yalnızca beklenmedik kapanışta son değişikliği korumak için tek aktif kurtarma taslağı geçici olarak IndexedDB'de tutulur.
+Notlar `chrome.storage.local` içinde tutulur; bu yüzden tarayıcı her açılışta klasör izni istemez ve dosya adı çakışması olmaz. Notun kimliği `id`'dir, başlık ilk dolu satırdan türetilir. Düzenlemeler 400 ms sonra kaydedilir, sekme gizlenirken veya kapanırken bekleyen kayıt hemen yazılır; diğer açık yeni sekmeler değişikliği `storage.onChanged` ile anında görür. “Klasöre dışa aktar” seçilen klasörün içine tarihli yeni bir alt klasör açar ve her notu `.md` dosyası olarak yazar; mevcut dosyaların üzerine yazmaz.
 
 Yeni sekme açılışında yalnızca son beş yer imi, aktif görevler ve haftalık istatistik görünümü hazırlanır. Tüm yer imleri, tamamlanan görevler ve aylık istatistikler ilgili detay ekranı açıldığında yüklenir. Eski tek-listeli todo verisi ilk açılışta aktif ve tamamlanan listelere otomatik taşınır.
 
@@ -135,7 +134,7 @@ Tek harf, Space, F1–F12 veya Alt, Ctrl, Shift ve Meta içeren bir kombinasyon 
 
 Todo etiket filtreleri, bir metin alanı odakta değilken macOS'te `Option (⌥) + Sol/Sağ ok`, diğer sistemlerde `Alt + Sol/Sağ ok` ile değiştirilebilir. Filtre şeridi klavye odağındayken doğrudan `Sol/Sağ ok`, `Home` ve `End` tuşları da kullanılabilir.
 
-Not defterinde `Ctrl/Cmd + N` yeni not oluşturur, `Ctrl/Cmd + S` bekleyen değişikliği hemen kaydeder. Not seçimi değiştiğinde ve pencere kapatıldığında da bekleyen kayıt güvenli biçimde tamamlanır.
+Not penceresinde `Ctrl/Cmd + N` yeni not, `Ctrl/Cmd + F` arama, `Ctrl/Cmd + Shift + P` sabitleme, `Ctrl/Cmd + Z` (yazı alanı dışında) son silmeyi geri alır. Listede `↑/↓` gezer, `Enter` editöre geçer, `Backspace/Delete` notu siler; editörde `Escape` listeye döner. Ana sayfadaki hızlı not alanında `Enter` notu kaydeder, `Ctrl/Cmd + Enter` notu pencerede açar. Boş bırakılan notlar ayrılırken otomatik silinir.
 
 ## İzinler
 
@@ -146,7 +145,8 @@ Not defterinde `Ctrl/Cmd + N` yeni not oluşturur, `Ctrl/Cmd + S` bekleyen deği
 - `idle`: yalnızca cihazın aktif, hareketsiz veya kilitli durumunu görüp açık unutulan sayacı duraklatmak için
 - `favicon`: favori ve yer imi ikonlarını yerel tarayıcı favicon servisiyle göstermek için
 - `scripting`: YouTube medya içerik bağlantısı kaybolduğunda yalnızca izinli YouTube sekmesine yeniden bağlanmak için
+- `unlimitedStorage`: notların ve görevlerin 10 MB yerel depolama sınırına takılmaması için
 
-Not klasörü için geniş bir manifest izni istenmez. Okuma/yazma yetkisi File System Access API üzerinden yalnızca kullanıcı klasörü seçtiğinde verilir ve gerektiğinde arayüzden yeniden onaylanır.
+Not dışa aktarma için manifest izni istenmez; klasör yazma yetkisi yalnızca kullanıcı dışa aktarmayı başlattığında sistem klasör seçicisiyle verilir.
 
 Medya denetimi içerik betiği yalnızca `www.youtube.com` ve `music.youtube.com` sayfalarında çalışır. Uzantı diğer web sitelerine erişim istemez.

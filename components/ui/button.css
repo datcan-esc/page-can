@@ -22,6 +22,11 @@
   padding: 0 10px;
 }
 
+.button--xs {
+  min-height: 26px;
+  padding: 0 8px;
+}
+
 .button--default {
   color: var(--primary-contrast);
   background: var(--primary);
@@ -31,6 +36,12 @@
 
 .button--default:hover:not(:disabled) {
   filter: brightness(1.07);
+}
+
+.button--default.button--tone-danger {
+  color: var(--primary-contrast);
+  background: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 82%, white 18%);
 }
 
 .button--outlined {
