@@ -6,7 +6,9 @@
   import Card from '../ui/Card.svelte';
   import Icon from '../ui/Icon.svelte';
   import Popover from '../ui/Popover.svelte';
+  import type { FavoritePreset } from '../../lib/favorite-presets';
   import AppTile from './AppTile.svelte';
+  import FavoritePresets from './FavoritePresets.svelte';
   import './favorites.css';
 
   export let favorites: Favorite[] = [];
@@ -17,6 +19,7 @@
   export let onEdit: (favorite: Favorite) => void;
   export let onDelete: (favorite: Favorite) => void;
   export let onReorder: (sourceId: string, targetId: string) => void;
+  export let onQuickAdd: (presets: FavoritePreset[]) => void;
 
   let menuId = '';
   let draggedId = '';
@@ -124,6 +127,12 @@
       />
     </div>
   </div>
+
+  {#if favorites.length === 0}
+    <div class="favorite-empty-presets">
+      <FavoritePresets {favorites} onAdd={onQuickAdd} />
+    </div>
+  {/if}
 </Card>
 
 <Popover open={addMenuOpen} anchor={addAnchor} label="Favori ekle" class="favorite-add-menu" onClose={() => (addMenuOpen = false)}>
@@ -135,4 +144,6 @@
     <span class="favorite-add-option__icon"><Icon name="grid" size={20} /></span>
     <span><strong>Uygulama klasörü</strong><small>Birden fazla siteyi tek kutuda topla</small></span>
   </Button>
+  <div class="favorite-add-menu__separator" role="separator"></div>
+  <FavoritePresets inMenu {favorites} onAdd={onQuickAdd} />
 </Popover>

@@ -26,6 +26,7 @@
   import IconButton from '../../components/ui/IconButton.svelte';
   import { loadAllBookmarks, loadRecentBookmarks, removeBookmark } from '../../lib/bookmarks';
   import { DEFAULT_TIMER } from '../../lib/defaults';
+  import { addPresetFavorites } from '../../lib/favorite-presets';
   import { FAVORITE_CARD_LIMIT, FOLDER_APP_LIMIT } from '../../lib/display-limits';
   import {
     durationForMode,
@@ -908,6 +909,10 @@
           onEdit={openFavoriteDialog}
           onDelete={(favorite) => void deleteFavorite(favorite)}
           onReorder={(sourceId, targetId) => void reorderFavorites(sourceId, targetId)}
+          onQuickAdd={(presets) => {
+            void updateFavorites(addPresetFavorites(favorites, presets))
+              .catch((error) => reportError(error, 'Favori eklenemedi.'));
+          }}
         />
         <BookmarkCard
           bookmarks={recentBookmarks}

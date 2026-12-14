@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { iconOverrideFor } from '../../lib/favorite-presets';
+
   /**
    * Chrome's `_favicon` service never errors: for a site that isn't in the
    * browser's favicon cache (never visited) it returns a generic grey globe.
@@ -38,6 +40,8 @@
   }
 
   export function siteFaviconUrl(url: string): string {
+    const override = iconOverrideFor(url);
+    if (override) return override;
     try {
       const { origin, protocol } = new URL(url);
       return protocol === 'http:' || protocol === 'https:' ? `${origin}/favicon.ico` : '';
