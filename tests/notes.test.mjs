@@ -1,313 +1,175 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-const encoder = new TextEncoder();
-let modifiedClock = 1_000;
-
-function bytesFrom(value) {
-  if (typeof value === 'string') return encoder.encode(value);
-  if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0));
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
-  }
-  throw new TypeError('Unsupported fake write value.');
-}
-
-class FakeFileHandle {
-  kind = 'file';
-
-  constructor(name, value = '', failWrite = false) {
-    this.name = name;
-    this.bytes = bytesFrom(value);
-    this.lastModified = modifiedClock++;
-    this.failWrite = failWrite;
-  }
-
-  async getFile() {
-    const snapshot = this.bytes.slice();
-    return {
-      size: snapshot.byteLength,
-      lastModified: this.lastModified,
-      async arrayBuffer() {
-        return snapshot.buffer.slice(snapshot.byteOffset, snapshot.byteOffset + snapshot.byteLength);
-      },
-    };
-  }
-
-  async createWritable() {
-    let next = this.bytes.slice();
-    let aborted = false;
-    return {
-      write: async (value) => {
-        if (this.failWrite) throw new DOMException('Fake write failure', 'NoModificationAllowedError');
-        next = bytesFrom(value);
-      },
-      close: async () => {
-        if (aborted) return;
-        this.bytes = next;
-        this.lastModified = modifiedClock++;
-      },
-      abort: async () => { aborted = true; },
-    };
-  }
-
-  async isSameEntry(other) {
-    return other === this;
-  }
-
-  externalWrite(value) {
-    this.bytes = bytesFrom(value);
-    this.lastModified = modifiedClock++;
-  }
-
-  text() {
-    return new TextDecoder().decode(this.bytes);
-  }
-}
-
-class FakeDirectoryHandle {
-  kind = 'directory';
-
-  constructor(name) {
-    this.name = name;
-    this.children = new Map();
-    this.failedWrites = new Set();
-  }
-
-  addFile(name, value = '') {
-    const handle = new FakeFileHandle(name, value, this.failedWrites.has(name));
-    this.children.set(name, handle);
-    return handle;
-  }
-
-  addDirectory(name) {
-    const handle = new FakeDirectoryHandle(name);
-    this.children.set(name, handle);
-    return handle;
-  }
-
-  failWrite(name) {
-    this.failedWrites.add(name);
-  }
-
-  async getFileHandle(name, options = {}) {
-    const existing = this.children.get(name);
-    if (existing?.kind === 'file') return existing;
-    if (existing) throw new DOMException('Type mismatch', 'TypeMismatchError');
-    if (!options.create) throw new DOMException('Missing file', 'NotFoundError');
-    return this.addFile(name);
-  }
-
-  async getDirectoryHandle(name, options = {}) {
-    const existing = this.children.get(name);
-    if (existing?.kind === 'directory') return existing;
-    if (existing) throw new DOMException('Type mismatch', 'TypeMismatchError');
-    if (!options.create) throw new DOMException('Missing directory', 'NotFoundError');
-    return this.addDirectory(name);
-  }
-
-  async removeEntry(name, options = {}) {
-    const existing = this.children.get(name);
-    if (!existing) throw new DOMException('Missing entry', 'NotFoundError');
-    if (existing.kind === 'directory' && existing.children.size && !options.recursive) {
-      throw new DOMException('Directory is not empty', 'InvalidModificationError');
-    }
-    this.children.delete(name);
-  }
-
-  async resolve(handle) {
-    for (const [name, child] of this.children) {
-      if (child === handle) return [name];
-    }
-    return null;
-  }
-
-  async isSameEntry(other) {
-    return other === this;
-  }
-
-  async *entries() {
-    yield* this.children.entries();
-  }
-}
-
-test('yerel not klasörü yardımcıları ve repository', async (t) => {
+async function createNotesHarness(local = {}) {
+  globalThis.__pageCanStorageTestState = {
+    local: structuredClone(local),
+    sync: {},
+    bookmarks: { recent: [], tree: [] },
+    calls: { getRecent: 0, getTree: 0 },
+    storageGets: { local: [], sync: [] },
+  };
   const server = await createServer({
     configFile: false,
     appType: 'custom',
+    resolve: {
+      alias: {
+        'wxt/browser': fileURLToPath(new URL('./browser.mock.mjs', import.meta.url)),
+      },
+    },
     server: { middlewareMode: true, hmr: false, ws: false },
   });
-  const notes = await server.ssrLoadModule('/lib/notes.ts');
-  const directory = await server.ssrLoadModule('/lib/note-directory.ts');
+  const notes = await server.ssrLoadModule('/lib/notes-store.ts');
+  return { notes, state: globalThis.__pageCanStorageTestState, close: () => server.close() };
+}
 
-  try {
-    await t.test('dosya ve kategori adlarını platformlar arasında güvenli tutar', () => {
-      assert.equal(notes.sanitizeNoteTitle('  Rapor: Ağustos?.txt  '), 'Rapor Ağustos');
-      assert.equal(notes.sanitizeNoteTitle('CON'), 'CON notu');
-      assert.equal(notes.sanitizeNoteTitle('.gizli'), 'gizli');
-      assert.equal(notes.sanitizeCategoryName('.page-can-trash'), 'Yeni kategori');
-      assert.equal(notes.uniqueNoteFileName('Not', ['Not.txt']), 'Not (2).txt');
-      assert.equal(notes.uniqueCategoryName('Proje', ['proje']), 'Proje (2)');
-      assert.equal(notes.isTextNoteFileName('.gizli.txt'), false);
-      assert.equal(notes.isTextNoteFileName('Prompt.TXT'), true);
-      assert.equal(notes.normalizeNoteText('bir\r\niki\rüç'), 'bir\niki\nüç');
+test('not deposu', async (t) => {
+  const harness = await createNotesHarness();
+  const { notes } = harness;
+  t.after(() => harness.close());
+
+  await t.test('başlık ilk dolu satırdan gelir, boş not "Yeni not" olur', () => {
+    assert.equal(notes.noteTitle({ body: '\n\n  # Alışveriş  \nsüt\nekmek' }), 'Alışveriş');
+    assert.equal(notes.noteTitle({ body: '   \n' }), 'Yeni not');
+    assert.equal(notes.notePreview({ body: 'Başlık\nsüt\n\nekmek' }), 'süt ekmek');
+  });
+
+  await t.test('aynı başlıklı notlar çakışmaz: kimlik id ile tutulur', () => {
+    let store = structuredClone(notes.EMPTY_NOTES_STORE);
+    const first = notes.createNote(store, { body: 'Plan', now: 1 });
+    store = first.store;
+    const second = notes.createNote(store, { body: 'Plan', now: 2 });
+    store = second.store;
+    assert.notEqual(first.note.id, second.note.id);
+    assert.equal(store.notes.length, 2);
+    store = notes.updateNote(store, first.note.id, { body: 'Plan v2' }, 3);
+    assert.deepEqual(store.notes.map((note) => note.body).sort(), ['Plan', 'Plan v2']);
+  });
+
+  await t.test('sabitlenenler önce, sonra en son düzenlenen', () => {
+    const list = [
+      { id: 'a', body: 'a', folderId: null, pinned: false, createdAt: 1, updatedAt: 30 },
+      { id: 'b', body: 'b', folderId: null, pinned: true, createdAt: 1, updatedAt: 10 },
+      { id: 'c', body: 'c', folderId: null, pinned: false, createdAt: 1, updatedAt: 20 },
+    ];
+    assert.deepEqual(notes.sortNotes(list).map((note) => note.id), ['b', 'a', 'c']);
+  });
+
+  await t.test('sabitleme sırayı tarih açısından değiştirmez', () => {
+    let { store, note } = notes.createNote(structuredClone(notes.EMPTY_NOTES_STORE), { body: 'x', now: 5 });
+    store = notes.updateNote(store, note.id, { pinned: true }, 99);
+    assert.equal(store.notes[0].updatedAt, 5);
+    assert.equal(store.notes[0].pinned, true);
+  });
+
+  await t.test('klasör silinince notlar silinmez, klasörsüze geçer', () => {
+    let store = structuredClone(notes.EMPTY_NOTES_STORE);
+    const folder = notes.createFolder(store, '  İş  ');
+    store = folder.store;
+    assert.equal(folder.folder.name, 'İş');
+    store = notes.createNote(store, { body: 'toplantı', folderId: folder.folder.id }).store;
+    store = notes.deleteFolder(store, folder.folder.id);
+    assert.equal(store.folders.length, 0);
+    assert.equal(store.notes[0].folderId, null);
+  });
+
+  await t.test('bozuk veriyi güvenli biçimde normalize eder', () => {
+    const store = notes.normalizeNotesStore({
+      notes: [
+        { id: 'n1', body: 'a\r\nb', folderId: 'yok', createdAt: 'x' },
+        { id: 'n1', body: 'kopya' },
+        { body: 'id yok' },
+        null,
+      ],
+      folders: [{ id: 'f1', name: '', color: 'mor' }],
+      lastNoteId: 'silinmiş',
     });
+    assert.equal(store.notes.length, 1);
+    assert.equal(store.notes[0].body, 'a\nb');
+    assert.equal(store.notes[0].folderId, null);
+    assert.deepEqual(store.folders, [{ id: 'f1', name: 'Yeni klasör', color: 'neutral' }]);
+    assert.equal(store.lastNoteId, null);
+  });
 
-    await t.test('klasör seçiciyi doğrudan yazma izni ve Belgeler başlangıcıyla açar', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      let receivedOptions;
-      const target = {
-        async showDirectoryPicker(options) {
-          receivedOptions = options;
-          return root;
-        },
-      };
-      assert.equal(directory.supportsNotesDirectoryAccess(target), true);
-      assert.equal(await directory.pickNotesDirectory(target), root);
-      assert.deepEqual(receivedOptions, {
-        id: 'page-can-notes',
-        mode: 'readwrite',
-        startIn: 'documents',
-      });
+  await t.test('başka sekmeden gelen değişiklikte, yazılan not korunur', () => {
+    const base = { version: 1, folders: [], lastNoteId: null };
+    const local = { ...base, notes: [{ id: 'a', body: 'yerel', folderId: null, pinned: false, createdAt: 1, updatedAt: 20 }] };
+    const remote = {
+      ...base,
+      notes: [
+        { id: 'a', body: 'uzak', folderId: null, pinned: false, createdAt: 1, updatedAt: 10 },
+        { id: 'b', body: 'yeni', folderId: null, pinned: false, createdAt: 1, updatedAt: 15 },
+      ],
+    };
+    const merged = notes.mergeRemoteStore(remote, local, 'a');
+    assert.equal(merged.notes.find((note) => note.id === 'a').body, 'yerel');
+    assert.ok(merged.notes.some((note) => note.id === 'b'));
+    assert.equal(notes.mergeRemoteStore(remote, local, null), remote);
+  });
 
-      const cancelledTarget = {
-        async showDirectoryPicker() {
-          throw new DOMException('Cancelled', 'AbortError');
-        },
-      };
-      assert.equal(await directory.pickNotesDirectory(cancelledTarget), null);
-    });
+  await t.test('dışa aktarmada aynı başlıklar benzersiz dosya adı alır', () => {
+    let store = structuredClone(notes.EMPTY_NOTES_STORE);
+    const folder = notes.createFolder(store, 'İş/Özel');
+    store = folder.store;
+    store = notes.createNote(store, { body: 'Plan', now: 1 }).store;
+    store = notes.createNote(store, { body: 'plan', now: 2 }).store;
+    store = notes.createNote(store, { body: 'a:b?', folderId: folder.folder.id, now: 3 }).store;
+    const plan = notes.exportPlan(store);
+    const loose = plan.filter((item) => !item.folder).map((item) => item.fileName).sort();
+    assert.deepEqual(loose, ['Plan (2).md', 'plan.md']);
+    const inFolder = plan.find((item) => item.folder);
+    assert.equal(inFolder.folder, 'İş Özel');
+    assert.equal(inFolder.fileName, 'a b.md');
+  });
 
-    await t.test('yalnızca görünür kategorileri ve txt notlarını listeler', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      root.addFile('Kategorisiz.txt', 'ana not');
-      root.addFile('görsel.png', 'png');
-      root.addDirectory('.gizli').addFile('saklı.txt', 'saklı');
-      root.addDirectory('Promptlar').addFile('Kod.txt', 'prompt');
-      const repository = new directory.DirectoryNotesRepository(root);
+  await t.test('kaydeder ve tekrar yükler', async () => {
+    const { store } = notes.createNote(structuredClone(notes.EMPTY_NOTES_STORE), { body: 'kalıcı' });
+    await notes.saveNotesStore(store);
+    assert.ok(harness.state.local.notesStore);
+    const loaded = await notes.loadNotesStore();
+    assert.equal(loaded.notes[0].body, 'kalıcı');
+    assert.equal(loaded.lastNoteId, store.notes[0].id);
+  });
+});
 
-      const snapshot = await repository.snapshot();
-      assert.deepEqual(snapshot.categories, [{ name: 'Promptlar' }]);
-      assert.deepEqual(snapshot.uncategorizedNotes.map((note) => note.title), ['Kategorisiz']);
-      assert.equal(snapshot.hasNotes, true);
-      assert.deepEqual((await repository.listNotes('Promptlar')).map((note) => note.title), ['Kod']);
-    });
+test('not ağacı', async (t) => {
+  const server = await createServer({
+    configFile: false,
+    appType: 'custom',
+    resolve: { alias: { 'wxt/browser': fileURLToPath(new URL('./browser.mock.mjs', import.meta.url)) } },
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  t.after(() => server.close());
+  const { buildNotesTree } = await server.ssrLoadModule('/lib/notes-tree.ts');
+  const note = (id, body, folderId = null, updatedAt = 1, pinned = false) =>
+    ({ id, body, folderId, pinned, createdAt: 1, updatedAt });
+  const store = {
+    folders: [{ id: 'f2', name: 'Zeta', color: 'neutral' }, { id: 'f1', name: 'Alfa', color: 'blue' }],
+    notes: [
+      note('a', 'Alfa notu', 'f1', 5),
+      note('b', 'Beta', 'f1', 9),
+      note('c', 'Gevşek not', null, 3),
+      note('d', 'Zeta içi', 'f2', 4),
+      note('e', 'Sabit', null, 1, true),
+    ],
+  };
+  const shape = (rows) => rows.map((row) => (row.kind === 'folder'
+    ? `[${row.folder.name}${row.expanded ? ' v' : ' >'} ${row.count}]`
+    : `${'  '.repeat(row.depth)}${row.note.id}`));
 
-    await t.test('not oluşturur, otomatik kaydeder ve dış değişikliği ezmez', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      const repository = new directory.DirectoryNotesRepository(root);
-      const created = await repository.createNote(null, 'Deneme', 'ilk');
-      assert.equal(created.ref.fileName, 'Deneme.txt');
-      assert.equal(root.children.get('Deneme.txt').text(), 'ilk');
+  await t.test('klasörler önce ve alfabetik; kapalı klasörün notları görünmez', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set())), ['[Alfa > 2]', '[Zeta > 1]', 'e', 'c']);
+  });
 
-      const saved = await repository.saveNote(created.ref, 'ikinci', created.version);
-      assert.equal(saved.text, 'ikinci');
-      root.children.get('Deneme.txt').externalWrite('dışarıdan');
+  await t.test('açık klasörde notlar sabitlenen ve en yeni önce, girintili', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set(['f1']))), ['[Alfa v 2]', '  b', '  a', '[Zeta > 1]', 'e', 'c']);
+  });
 
-      await assert.rejects(
-        repository.saveNote(saved.ref, 'extension değişikliği', saved.version),
-        (error) => error instanceof directory.NotesConflictError,
-      );
-      assert.equal(root.children.get('Deneme.txt').text(), 'dışarıdan');
-    });
-
-    await t.test('notları doğrulayarak taşır ve silinenleri çöp klasöründe korur', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      root.addDirectory('Promptlar');
-      const repository = new directory.DirectoryNotesRepository(root);
-      const created = await repository.createNote(null, 'Taşınacak', 'önemli içerik');
-      const moved = await repository.moveNote(created.ref, 'Promptlar');
-
-      assert.equal(root.children.has('Taşınacak.txt'), false);
-      assert.equal(root.children.get('Promptlar').children.get('Taşınacak.txt').text(), 'önemli içerik');
-      await repository.trashNote(moved.ref);
-
-      assert.equal(root.children.get('Promptlar').children.has('Taşınacak.txt'), false);
-      assert.equal(
-        root.children
-          .get('.page-can-trash')
-          .children.get('Promptlar')
-          .children.get('Taşınacak.txt')
-          .text(),
-        'önemli içerik',
-      );
-    });
-
-    await t.test('hedef yazılamazsa kaynak notu yerinde bırakır', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      const target = root.addDirectory('Hedef');
-      target.failWrite('Kritik.txt');
-      root.addFile('Kritik.txt', 'kaybolmamalı');
-      const repository = new directory.DirectoryNotesRepository(root);
-
-      await assert.rejects(
-        repository.moveNote({ category: null, fileName: 'Kritik.txt' }, 'Hedef'),
-        (error) => error instanceof DOMException && error.name === 'NoModificationAllowedError',
-      );
-      assert.equal(root.children.get('Kritik.txt').text(), 'kaybolmamalı');
-      assert.equal(target.children.has('Kritik.txt'), false);
-    });
-
-    await t.test('taşıma sırasında dışarıdan değişen kaynak notu silmez', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      const target = root.addDirectory('Hedef');
-      const source = root.addFile('Canlı.txt', 'ilk sürüm');
-      const originalGetFileHandle = target.getFileHandle.bind(target);
-      target.getFileHandle = async (name, options) => {
-        const handle = await originalGetFileHandle(name, options);
-        const originalCreateWritable = handle.createWritable.bind(handle);
-        handle.createWritable = async () => {
-          const writable = await originalCreateWritable();
-          const originalClose = writable.close.bind(writable);
-          writable.close = async () => {
-            await originalClose();
-            source.externalWrite('dışarıdaki yeni sürüm');
-          };
-          return writable;
-        };
-        return handle;
-      };
-      const repository = new directory.DirectoryNotesRepository(root);
-
-      await assert.rejects(
-        repository.moveNote({ category: null, fileName: 'Canlı.txt' }, 'Hedef'),
-        (error) => error instanceof directory.NotesConflictError,
-      );
-      assert.equal(root.children.get('Canlı.txt').text(), 'dışarıdaki yeni sürüm');
-      assert.equal(target.children.has('Canlı.txt'), false);
-    });
-
-    await t.test('bilinmeyen içerikli kategoriyi extension içinden yeniden adlandırmaz', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      const mixed = root.addDirectory('Karışık');
-      mixed.addFile('Not.txt', 'metin');
-      mixed.addFile('fotoğraf.jpg', 'görsel');
-      const repository = new directory.DirectoryNotesRepository(root);
-
-      await assert.rejects(
-        repository.renameCategory('Karışık', 'Arşiv'),
-        (error) => error?.code === 'category-has-unknown-entries',
-      );
-      assert.equal(root.children.has('Karışık'), true);
-      assert.equal(root.children.has('Arşiv'), false);
-    });
-
-    await t.test('yalnızca boş kategorilerin kaldırılmasına izin verir', async () => {
-      const root = new FakeDirectoryHandle('Notlar');
-      root.addDirectory('Boş');
-      root.addDirectory('Dolu').addFile('Not.txt', 'metin');
-      const repository = new directory.DirectoryNotesRepository(root);
-
-      await repository.removeEmptyCategory('Boş');
-      assert.equal(root.children.has('Boş'), false);
-      await assert.rejects(
-        repository.removeEmptyCategory('Dolu'),
-        (error) => error?.code === 'category-not-empty',
-      );
-      assert.equal(root.children.has('Dolu'), true);
-    });
-  } finally {
-    await server.close();
-  }
+  await t.test('arama eşleşen klasörleri açar, eşleşmeyenleri gizler', () => {
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'ici')), ['[Zeta v 1]', '  d']);
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'alfa')), ['[Alfa v 2]', '  b', '  a']);
+    assert.deepEqual(shape(buildNotesTree(store, new Set(), 'gevsek')), ['c']);
+  });
 });

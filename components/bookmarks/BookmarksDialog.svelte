@@ -6,6 +6,7 @@
   import Input from '../ui/Input.svelte';
   import List from '../ui/List.svelte';
   import BookmarkRow from './BookmarkRow.svelte';
+  import BookmarkDeleteDialog from './BookmarkDeleteDialog.svelte';
   import '../ui/form.css';
   import './bookmarks.css';
 
@@ -16,6 +17,7 @@
 
   let query = '';
   let visibleCount = BOOKMARK_DIALOG_BATCH_SIZE;
+  let pendingRemoval: BookmarkItem | null = null;
 
   $: normalizedQuery = query.trim().toLocaleLowerCase('tr-TR');
   $: filtered = bookmarks.filter((bookmark) => {
@@ -31,6 +33,7 @@
   title="Tüm yer imleri"
   subtitle={`${bookmarks.length}`}
   {onClose}
+  suspended={Boolean(pendingRemoval)}
   wide
 >
   <Input
@@ -49,7 +52,7 @@
   {:else}
     <List class="expanded-list">
       {#each visible as bookmark, index (bookmark.id)}
-        <BookmarkRow {bookmark} {onRemove} divider={index < visible.length - 1} />
+        <BookmarkRow {bookmark} {onRemove} onRequestRemove={(item) => (pendingRemoval = item)} divider={index < visible.length - 1} />
       {:else}
         <div class="modal-empty">Aramana uygun bir yer imi bulunamadı.</div>
       {/each}
@@ -62,3 +65,7 @@
     </Button>
   {/if}
 </Dialog>
+
+{#if pendingRemoval}
+  <BookmarkDeleteDialog bookmark={pendingRemoval} {onRemove} onClose={() => (pendingRemoval = null)} />
+{/if}

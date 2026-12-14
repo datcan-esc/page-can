@@ -34,7 +34,7 @@
   margin-left: 5px;
   padding-left: 5px;
   color: inherit;
-  font-size: 9px;
+  font-size: var(--type-2xs);
   font-variant-numeric: tabular-nums;
   border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent);
 }

@@ -2,17 +2,37 @@
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
 
-  --type-title: 13px;
-  --type-body: 11px;
-  --weight-title: 650;
+  /*
+   * Type scale. Use these instead of raw px; --type-title/--type-body stay as
+   * the two most common roles.
+   */
+  --type-2xs: 10px;   /* kbd, tiny hints */
+  --type-xs: 11px;    /* meta, secondary text */
+  --type-sm: 12px;
+  --type-md: 13px;    /* default UI text, titles */
+  --type-lg: 15px;    /* prominent inputs */
+  --type-xl: 18px;
+  --type-2xl: 24px;   /* clock */
+  --type-display: 44px; /* timer readout */
+  --type-title: var(--type-md);
+  --type-body: var(--type-xs);
+
   --weight-body: 450;
+  --weight-medium: 540;
+  --weight-strong: 620;
+  --weight-title: 650;
 
   --text: #f5f5f7;
   --muted: #aaaab1;
   --primary: #5e5ce6;
   --primary-contrast: #ffffff;
+  --tint: #ffffff; /* Fixed light endpoint, independent of the user's accent. */
+  --shade: #000000; /* Dark endpoint for colour mixing, in both themes. */
+  --mask-opaque: #000000; /* Fully opaque alpha-mask stop, in both themes. */
   --secondary: #8e8e93;
   --danger: #ff6961;
+  --success: #32d74b;
+  --warning: #ffb340;
   --page-bg: #0a0a0b;
 
   --card-rgb: 23 23 25;
@@ -35,8 +55,41 @@
   --wallpaper-blur: 0px;
   --wallpaper-position: 50% 50%;
 
-  --radius-control: 10px;
+  /*
+   * Floating surfaces (popovers, menus, suggestion lists, palette). They follow
+   * the user's card opacity/blur so they match the cards, but never get so
+   * transparent that text over the page becomes unreadable.
+   */
+  --floating-bg: rgb(var(--card-rgb) / max(var(--card-opacity), 0.78));
+  --floating-blur: max(var(--card-blur), 18px);
+  --floating-border: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --floating-shadow: 0 16px 44px rgb(0 0 0 / 34%);
+
+  /* Radius scale */
+  --radius-xs: 5px;    /* kbd, tiny chips */
+  --radius-sm: 7px;    /* list rows, menu items */
+  --radius-control: 10px; /* buttons, inputs */
+  --radius-lg: 14px;   /* tiles, top bar */
   --radius-card: 18px;
+  --radius-pill: 999px;
+
+  /* Spacing scale (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Accent palette for user-chosen colours (note folders, etc.) */
+  --tone-neutral: color-mix(in srgb, var(--text) 55%, var(--muted));
+  --tone-blue: #69a9ff;
+  --tone-purple: #aa92ff;
+  --tone-pink: #f083c0;
+  --tone-red: #ff7770;
+  --tone-orange: #f3a35b;
+  --tone-yellow: #e5c25b;
+  --tone-green: #62c88a;
   --control-height: 38px;
   --card-gap: 18px;
   --card-padding: 18px;
@@ -46,6 +99,8 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --success: #248a3d;
+  --warning: #b25000;
   --text: #1c1c1e;
   --muted: #5c5c63;
   --page-bg: #f2f2f7;

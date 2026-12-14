@@ -15,9 +15,37 @@
 }
 
 .todo-row.expanded {
-  --list-item-min-height: 68px;
-  --list-item-leading-margin-top: 13px;
-  --list-item-actions-margin-top: 13px;
+  --list-item-min-height: 0;
+  --list-item-leading-margin-top: 11px;
+  --list-item-actions-margin-top: 7px;
+  height: auto;
+  max-height: none;
+}
+
+/* Plain, wrapped text: same look as the collapsed row, just not truncated. */
+.todo-title__full {
+  display: block;
+  padding: 10px 34px 10px 0;
+  color: var(--text);
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Badges sit inline in the text flow, so wrapped lines continue under them. */
+.todo-title__full .todo-title__inline-badge.badge {
+  --badge-max-width: none;
+  display: inline-flex;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.todo-row.completed .todo-title__full {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 .todo-row.editing {
@@ -48,7 +76,7 @@
   overflow: hidden;
   padding: 12px 0;
   font-size: var(--type-title);
-  font-weight: 520;
+  font-weight: var(--weight-medium);
   line-height: 1.25;
   text-align: left;
   text-overflow: ellipsis;
@@ -77,73 +105,51 @@
   white-space: nowrap;
 }
 
+.todo-title__text.is-open {
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.todo-row.expanded .todo-title.button {
+  width: 100%;
+  height: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+  text-align: left;
+}
+
 .todo-row.completed .todo-title__text {
   color: var(--muted);
   text-decoration: line-through;
 }
 
-.todo-row.expanded .todo-title {
-  overflow: visible;
-  padding-top: 13px;
-  padding-bottom: 13px;
-  line-height: 1.45;
-  text-overflow: clip;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+
+.todo-title.button:hover {
+  background: transparent;
 }
 
-.todo-row.expanded .todo-title__content {
-  --badge-max-width: 150px;
-  flex-wrap: wrap;
-  overflow: visible;
+.todo-title__more {
+  color: var(--muted);
 }
 
-.todo-row.expanded .todo-title__tags {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  overflow: hidden;
+.todo-row:focus-visible {
+  outline: 1px solid var(--primary);
+  outline-offset: -1px;
 }
 
-.todo-row.expanded:hover .todo-title__tags,
-.todo-row.expanded:focus-visible .todo-title__tags,
-.todo-row.expanded:has(.list-item__actions:focus-within) .todo-title__tags {
-  -webkit-mask-image: linear-gradient(
-    to right,
-    black 0,
-    black calc(100% - 80px),
-    transparent calc(100% - 62px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    black 0,
-    black calc(100% - 80px),
-    transparent calc(100% - 62px),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
+.todo-row:focus-within .list-item__actions {
+  opacity: 1;
+  pointer-events: auto;
+  translate: 0;
 }
 
-.todo-row.expanded .todo-title__text {
-  display: block;
-  min-width: 100%;
-  flex-basis: 100%;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: pre-wrap;
-}
-
-.todo-row.expanded:hover .todo-title__content--untagged .todo-title__text::before,
-.todo-row.expanded:focus-visible .todo-title__content--untagged .todo-title__text::before,
-.todo-row.expanded:has(.list-item__actions:focus-within) .todo-title__content--untagged .todo-title__text::before {
-  width: 68px;
-  height: 30px;
-  float: right;
-  content: '';
-  pointer-events: none;
+/*
+ * Only the ⋯ button remains, so hovering just fades the last few characters
+ * under it (via the shared list mask) instead of reserving a wide gutter that
+ * shrinks and reflows the text.
+ */
+.todo-row {
+  --list-item-actions-space: 44px;
 }

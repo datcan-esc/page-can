@@ -13,6 +13,7 @@
   export let shortcut = '';
   export let showShortcutHints = false;
   export let focusRequest = 0;
+  export let onNavigateTodos: (() => void) | undefined = undefined;
 
   let value = '';
   let inputField: TodoTextField;
@@ -22,6 +23,10 @@
 
   $: if (focusRequest !== handledFocusRequest) {
     handledFocusRequest = focusRequest;
+    inputField?.focus();
+  }
+
+  export function focus() {
     inputField?.focus();
   }
 
@@ -41,6 +46,7 @@
     ariaLabel="Yeni yapılacak"
     instruction="Başta # ile etiket ekle. Enter ile ekle, Shift+Enter ile yeni satır aç, Escape ile alandan çık."
     onCommit={submit}
+    {onNavigateTodos}
     {tags}
     enableTagSuggestions
     trailing

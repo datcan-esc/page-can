@@ -7,14 +7,18 @@
   import FolderAppDialog from '../../components/favorites/FolderAppDialog.svelte';
   import FavoriteDialog from '../../components/favorites/FavoriteDialog.svelte';
   import FavoriteGrid from '../../components/favorites/FavoriteGrid.svelte';
-  import FocusCard from '../../components/focus/FocusCard.svelte';
+  import FocusChip from '../../components/focus/FocusChip.svelte';
   import FocusSettingsDialog from '../../components/focus/FocusSettingsDialog.svelte';
   import MediaPlayer from '../../components/media/MediaPlayer.svelte';
   import MediaSettingsDialog from '../../components/media/MediaSettingsDialog.svelte';
+  import NotesCard from '../../components/notes/NotesCard.svelte';
+  import { notesState } from '../../components/notes/notes-state.svelte';
+  import CommandPalette from '../../components/palette/CommandPalette.svelte';
+  import type { PaletteItem } from '../../lib/command-palette';
+  import { noteTitle, notePreview } from '../../lib/notes-store';
   import NotesDialog from '../../components/notes/NotesDialog.svelte';
-  import SettingsDialog from '../../components/settings/SettingsDialog.svelte';
+  import SettingsDialog, { type SettingsSection } from '../../components/settings/SettingsDialog.svelte';
   import ClockCard from '../../components/shell/ClockCard.svelte';
-  import StatsCard from '../../components/stats/StatsCard.svelte';
   import StatsDetailDialog from '../../components/stats/StatsDetailDialog.svelte';
   import TodoCard from '../../components/todos/TodoCard.svelte';
   import TodosDialog from '../../components/todos/TodosDialog.svelte';
@@ -22,6 +26,7 @@
   import IconButton from '../../components/ui/IconButton.svelte';
   import { loadAllBookmarks, loadRecentBookmarks, removeBookmark } from '../../lib/bookmarks';
   import { DEFAULT_TIMER } from '../../lib/defaults';
+  import { addPresetFavorites } from '../../lib/favorite-presets';
   import { FAVORITE_CARD_LIMIT, FOLDER_APP_LIMIT } from '../../lib/display-limits';
   import {
     durationForMode,
@@ -29,13 +34,8 @@
     requestTimerReconciliation,
     toggleTimer,
   } from '../../lib/pomodoro';
-  import {
-    NOTES_UI_STATE_KEY,
-    loadNotesUiState,
-    normalizeNotesUiState,
-  } from '../../lib/note-preferences';
   import { setDailyFocusSeconds } from '../../lib/stats';
-  import { cycleTodoTagFilter } from '../../lib/todos';
+  import { cycleTodoTagFilter, parseTodoDraft, resolveTodoTags } from '../../lib/todos';
   import {
     loadActiveTodos,
     loadCompletedTodos,
@@ -70,10 +70,13 @@
     TodoTag,
   } from '../../lib/types';
   import {
+    createId,
     eventShortcut,
+    hostname,
     localMonthRange,
     localWeekRange,
     moveItemById,
+    moveSitesIntoFavoriteFolder,
     singleKeyFromEvent,
   } from '../../lib/utils';
   import {
@@ -134,7 +137,12 @@
   let todoFocusRequest = 0;
   let todoRowsFocusRequest = 0;
   let clockInterval: number | undefined;
-  let hasNotes = false;
+  let notesTarget = '';
+  let notesFocusRequest = 0;
+  let paletteOpen = false;
+  let paletteBookmarks: BookmarkItem[] = [];
+  let paletteBookmarksVersion = 0;
+  let focusPanelOpen = false;
 
   $: if (selectedTodoTagId && !todoTags.some((tag) => tag.id === selectedTodoTagId)) {
     selectedTodoTagId = '';
@@ -157,10 +165,16 @@
     item.kind === 'folder' && item.id === activeFolderId) ?? null;
   $: favoriteShortcuts = favorites.flatMap((favorite) =>
     favorite.shortcut ? [favorite.shortcut] : []);
-  $: showShortcutHints = shortcutHintKeyHeld && !activeDialog;
+  $: showShortcutHints = shortcutHintKeyHeld && !activeDialog && !paletteOpen;
+  $: notesFocusKey = favorites.some((item) => item.shortcut === settings.shortcuts.notesFocus)
+    ? ''
+    : settings.shortcuts.notesFocus;
   $: globalActionShortcuts = [
     settings.shortcuts.revealKey,
     settings.shortcuts.todoFocus,
+    settings.shortcuts.notesFocus,
+    settings.shortcuts.palette,
+    settings.shortcuts.help,
     ...TODO_FILTER_SHORTCUTS,
   ].filter(Boolean);
 
@@ -225,6 +239,11 @@
       ? favorites.map((item) => item.id === favorite.id ? favorite : item)
       : [...favorites, favorite];
     await updateFavorites(next);
+  }
+
+  /** New folder built from existing top-level sites: one write, so nothing is lost midway. */
+  async function saveFolderWithSites(folder: FavoriteFolder, siteIds: string[]) {
+    await updateFavorites(moveSitesIntoFavoriteFolder(favorites, folder, siteIds));
   }
 
   async function deleteFavorite(favorite: Favorite) {
@@ -471,6 +490,118 @@
     if (monthlyStatsLoaded) monthlyStats = statsInRange(stats, localMonthRange());
   }
 
+  let settingsSection: SettingsSection = 'appearance';
+
+  function openSettings(section: SettingsSection) {
+    settingsSection = section;
+    focusPanelOpen = false;
+    activeDialog = 'settings';
+  }
+
+  function openNotes(target: string) {
+    notesTarget = target;
+    focusPanelOpen = false;
+    activeDialog = 'notes';
+  }
+
+  // ---------- command palette ----------
+
+
+  function openPalette() {
+    focusPanelOpen = false;
+    activeFolderId = '';
+    paletteOpen = true;
+    const version = ++paletteBookmarksVersion;
+    void loadAllBookmarks()
+      .then((bookmarks) => {
+        if (version === paletteBookmarksVersion && paletteOpen) paletteBookmarks = bookmarks.slice(0, 5_000);
+      })
+      .catch(() => undefined);
+  }
+
+  function closePalette() {
+    paletteOpen = false;
+    paletteBookmarksVersion += 1;
+    paletteBookmarks = [];
+  }
+
+  function addTodoFromText(text: string) {
+    const draft = parseTodoDraft(text);
+    if (!draft.title) return;
+    const resolved = resolveTodoTags(draft.tagNames, todoTags);
+    const todo: Todo = {
+      id: createId('todo'),
+      title: draft.title,
+      tagIds: resolved.tagIds,
+      completed: false,
+      createdAt: Date.now(),
+    };
+    void updateActiveTodos([...activeTodos, todo], resolved.tags)
+      .catch((error) => reportError(error, 'Görev eklenemedi.'));
+  }
+
+  async function toggleFocusTimer() {
+    try {
+      timer = await toggleTimer(timer, settings);
+    } catch (error) {
+      reportError(error, 'Odak sayacı güncellenemedi.');
+    }
+  }
+
+  function paletteQuickAdd(query: string): PaletteItem[] {
+    return [
+      { id: 'quick-todo', group: 'Hızlı ekle', icon: 'list', title: `Görev ekle: ${query}`, run: () => addTodoFromText(query) },
+      { id: 'quick-note', group: 'Hızlı ekle', icon: 'file', title: `Not olarak kaydet: ${query}`, run: () => notesState.create(null, query) },
+    ];
+  }
+
+  function buildPaletteItems(
+    favoriteList: Favorite[],
+    todos: Todo[],
+    bookmarks: BookmarkItem[],
+    recent: BookmarkItem[],
+  ): PaletteItem[] {
+    const running = timer.status === 'running';
+    const actions: PaletteItem[] = [
+      { id: 'a-todo', group: 'Eylemler', icon: 'list', title: 'Yeni görev', keywords: 'todo yapılacak ekle', shortcut: settings.shortcuts.todoFocus, run: () => (todoFocusRequest += 1) },
+      { id: 'a-note', group: 'Eylemler', icon: 'edit', title: 'Yeni not', keywords: 'not yaz', run: () => openNotes('new') },
+      { id: 'a-quick-note', group: 'Eylemler', icon: 'file-plus', title: 'Hızlı not', keywords: 'not', shortcut: notesFocusKey, run: () => (notesFocusRequest += 1) },
+      { id: 'a-timer', group: 'Eylemler', icon: running ? 'pause' : 'play', title: running ? 'Odak sayacını duraklat' : 'Odak sayacını başlat', keywords: 'pomodoro zamanlayıcı timer focus', shortcut: settings.pomodoro.shortcut, run: () => void toggleFocusTimer() },
+      { id: 'a-focus-panel', group: 'Eylemler', icon: 'timer', title: 'Odak panelini aç', keywords: 'pomodoro sayaç', run: () => (focusPanelOpen = true) },
+      { id: 'a-notes', group: 'Eylemler', icon: 'file', title: 'Notları aç', keywords: 'not defteri', run: () => openNotes('') },
+      { id: 'a-todos', group: 'Eylemler', icon: 'check-circle', title: 'Tüm görevler', keywords: 'tamamlanan yapılacak todo', run: () => void openTodosDialog('') },
+      { id: 'a-bookmarks', group: 'Eylemler', icon: 'bookmark', title: 'Yer imleri', keywords: 'bookmark', run: () => void openBookmarksDialog() },
+      { id: 'a-stats', group: 'Eylemler', icon: 'chart', title: 'İstatistikler', keywords: 'odak süre grafik', run: () => void openStatsDialog() },
+      { id: 'a-favorite', group: 'Eylemler', icon: 'plus', title: 'Favori ekle', keywords: 'site kısayol', run: () => openFavoriteDialog() },
+      { id: 'a-help', group: 'Eylemler', icon: 'keyboard', title: 'Klavye kısayolları', keywords: 'yardım kısayol rehber help', shortcut: settings.shortcuts.help, run: () => openSettings('shortcuts') },
+      { id: 'a-settings', group: 'Eylemler', icon: 'sliders', title: 'Ayarlar', keywords: 'tema arka plan kısayol yedek', run: () => openSettings('appearance') },
+    ];
+
+    const favoriteItems = favoriteList.flatMap((favorite): PaletteItem[] => favorite.kind === 'folder'
+      ? [
+        { id: `f-${favorite.id}`, group: 'Favoriler', icon: 'folder', title: favorite.name, subtitle: `${favorite.apps.length} uygulama`, shortcut: favorite.shortcut, run: () => openAppDrawer(favorite) },
+        ...favorite.apps.map((app): PaletteItem => ({ id: `f-${app.id}`, group: 'Favoriler', icon: 'globe', title: app.name || hostname(app.url), subtitle: favorite.name, keywords: app.url, run: () => window.location.assign(app.url) })),
+      ]
+      : [{ id: `f-${favorite.id}`, group: 'Favoriler', icon: 'globe', title: favorite.name || hostname(favorite.url), subtitle: hostname(favorite.url), keywords: favorite.url, shortcut: favorite.shortcut, run: () => window.location.assign(favorite.url) }]);
+
+    const noteItems = notesState.sorted.map((note): PaletteItem => ({
+      id: `n-${note.id}`, group: 'Notlar', icon: 'file', title: noteTitle(note), subtitle: notePreview(note), keywords: note.body.slice(0, 2_000), run: () => openNotes(note.id),
+    }));
+
+    const todoItems = todos.map((todo): PaletteItem => ({
+      id: `t-${todo.id}`, group: 'Görevler', icon: 'list', title: todo.title, run: () => void openTodosDialog(''),
+    }));
+
+    const seen = new Set<string>();
+    const bookmarkItems = [...recent, ...bookmarks].flatMap((bookmark): PaletteItem[] => {
+      if (seen.has(bookmark.id)) return [];
+      seen.add(bookmark.id);
+      return [{ id: `b-${bookmark.id}`, group: 'Yer imleri', icon: 'bookmark', title: bookmark.title || hostname(bookmark.url), subtitle: hostname(bookmark.url), keywords: `${bookmark.url} ${bookmark.path ?? ''}`, run: () => window.location.assign(bookmark.url) }];
+    });
+
+    return [...actions, ...favoriteItems, ...noteItems, ...todoItems, ...bookmarkItems];
+  }
+
   function closeStatsDialog() {
     statsLoadVersion += 1;
     statsLoading = false;
@@ -489,7 +620,8 @@
       event.isComposing ||
       event.repeat ||
       activeDialog ||
-      activeFolderId
+      activeFolderId ||
+      paletteOpen
     ) return;
 
     const pressed = eventShortcut(event);
@@ -502,11 +634,7 @@
 
     if (pressed === settings.pomodoro.shortcut) {
       event.preventDefault();
-      try {
-        timer = await toggleTimer(timer, settings);
-      } catch (error) {
-        reportError(error, 'Odak sayacı güncellenemedi.');
-      }
+      await toggleFocusTimer();
       return;
     }
 
@@ -519,6 +647,18 @@
       } else {
         window.location.assign(favorite.url);
       }
+      return;
+    }
+
+    if (pressed === settings.shortcuts.help) {
+      event.preventDefault();
+      openSettings('shortcuts');
+      return;
+    }
+
+    if (notesFocusKey && pressed === notesFocusKey) {
+      event.preventDefault();
+      notesFocusRequest += 1;
     }
   }
 
@@ -561,6 +701,19 @@
 
   function handleGlobalKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
+    // The palette shortcut also works while typing, as long as it uses a modifier.
+    const paletteShortcut = settings.shortcuts.palette;
+    const typing = Boolean((event.target as HTMLElement | null)?.closest('input, textarea, select, [role="textbox"]'));
+    if (
+      loaded && paletteShortcut && eventShortcut(event) === paletteShortcut
+      && (!typing || /(Ctrl|Meta|Alt)\+/.test(paletteShortcut))
+    ) {
+      event.preventDefault();
+      if (paletteOpen) closePalette();
+      else if (!activeDialog) openPalette();
+      return;
+    }
+    if (paletteOpen) return;
     const target = event.target as HTMLElement | null;
     const isTextEntry = Boolean(
       target?.closest('input, textarea, select, [role="textbox"]')
@@ -620,9 +773,6 @@
         if (monthlyStatsLoaded) monthlyStats = statsInRange(value, localMonthRange());
       }));
     }
-    if (changes[NOTES_UI_STATE_KEY]) {
-      hasNotes = normalizeNotesUiState(changes[NOTES_UI_STATE_KEY].newValue).hasNotes;
-    }
     await Promise.all(tasks);
   }
 
@@ -669,7 +819,6 @@
         loadTimer(),
         loadStatsRange(localWeekRange()),
         loadRecentBookmarks(),
-        loadNotesUiState(),
         refreshWallpaper(),
       ]);
 
@@ -679,7 +828,6 @@
       applyInitialResult(results[3], (value) => { timer = value; });
       applyInitialResult(results[4], (value) => { weeklyStats = value; });
       applyInitialResult(results[5], (value) => { recentBookmarks = value; });
-      applyInitialResult(results[6], (value) => { hasNotes = value.hasNotes; });
       markInitialLoadErrors(results);
       loaded = true;
 
@@ -735,15 +883,16 @@
     <header class="topbar">
       <ClockCard time={timeLabel} date={dateLabel} />
       <div class="topbar-actions">
-        <IconButton
-          label="Not defterini aç"
-          title="Not defteri"
-          class={`settings-button notes-button ${hasNotes ? 'notes-button--filled' : ''}`}
-          onclick={() => (activeDialog = 'notes')}
-        >
-          <Icon name="text" size={17} />
-        </IconButton>
-        <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => (activeDialog = 'settings')}>
+        <FocusChip
+          bind:open={focusPanelOpen}
+          {timer}
+          {settings}
+          {showShortcutHints}
+          onTimerChange={(next) => (timer = next)}
+          onOpenSettings={() => { focusPanelOpen = false; activeDialog = 'pomodoro'; }}
+          onOpenStats={() => void openStatsDialog()}
+        />
+        <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => openSettings('appearance')}>
           <Icon name="sliders" size={17} />
         </IconButton>
       </div>
@@ -760,6 +909,10 @@
           onEdit={openFavoriteDialog}
           onDelete={(favorite) => void deleteFavorite(favorite)}
           onReorder={(sourceId, targetId) => void reorderFavorites(sourceId, targetId)}
+          onQuickAdd={(presets) => {
+            void updateFavorites(addPresetFavorites(favorites, presets))
+              .catch((error) => reportError(error, 'Favori eklenemedi.'));
+          }}
         />
         <BookmarkCard
           bookmarks={recentBookmarks}
@@ -769,22 +922,6 @@
       </div>
 
       <div class="dashboard-column dashboard-column--center">
-        <FocusCard
-          {timer}
-          {settings}
-          {showShortcutHints}
-          onTimerChange={(next) => (timer = next)}
-          onOpenSettings={() => (activeDialog = 'pomodoro')}
-        />
-        <StatsCard stats={weeklyStats} {timer} onShowDetails={() => void openStatsDialog()} />
-      </div>
-
-      <div class="dashboard-column dashboard-column--right">
-        <MediaPlayer
-          shortcut={settings.media.shortcut}
-          {showShortcutHints}
-          onOpenSettings={() => (activeDialog = 'media')}
-        />
         <TodoCard
           todos={activeTodos}
           tags={todoTags}
@@ -802,12 +939,34 @@
           onShowAll={(tagId) => void openTodosDialog(tagId)}
         />
       </div>
+
+      <div class="dashboard-column dashboard-column--right">
+        <MediaPlayer
+          shortcut={settings.media.shortcut}
+          {showShortcutHints}
+          onOpenSettings={() => (activeDialog = 'media')}
+        />
+        <NotesCard
+          shortcut={notesFocusKey}
+          {showShortcutHints}
+          focusRequest={notesFocusRequest}
+          onOpen={openNotes}
+        />
+      </div>
     </div>
   </main>
 {:else}
   <div class="app-loading" aria-label="page-can yükleniyor">
     <span class="brand-mark large">pc</span>
   </div>
+{/if}
+
+{#if paletteOpen}
+  <CommandPalette
+    items={buildPaletteItems(favorites, activeTodos, paletteBookmarks, recentBookmarks)}
+    quickAdd={paletteQuickAdd}
+    onClose={closePalette}
+  />
 {/if}
 
 {#if activeFolder}
@@ -842,6 +1001,7 @@
 
 {#if activeDialog === 'settings'}
   <SettingsDialog
+    initialSection={settingsSection}
     {settings}
     {hasWallpaper}
     wallpaperPreviewUrl={wallpaperUrl}
@@ -856,10 +1016,7 @@
 {/if}
 
 {#if activeDialog === 'notes'}
-  <NotesDialog
-    onClose={() => (activeDialog = null)}
-    onPresenceChange={(value) => (hasNotes = value)}
-  />
+  <NotesDialog initialNoteId={notesTarget} onClose={() => (activeDialog = null)} />
 {/if}
 
 {#if activeDialog === 'favorite'}
@@ -873,6 +1030,7 @@
     ].filter(Boolean)}
     onClose={() => (activeDialog = null)}
     onSave={saveFavorite}
+    onSaveFolder={saveFolderWithSites}
   />
 {/if}
 

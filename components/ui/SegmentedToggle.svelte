@@ -2,11 +2,15 @@
   export interface SegmentedOption {
     value: string;
     label: string;
+    disabled?: boolean;
+    swatch?: string;
+    icon?: string;
   }
 </script>
 
 <script lang="ts">
   import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
   import './segmented-toggle.css';
 
   export let value: string;
@@ -21,8 +25,13 @@
       variant="ghost"
       size="sm"
       class={value === option.value ? 'segmented-toggle__option active' : 'segmented-toggle__option'}
+      disabled={option.disabled ?? false}
       aria-pressed={value === option.value}
       onclick={() => onChange(option.value)}
-    >{option.label}</Button>
+    >
+      {#if option.icon}<Icon name={option.icon} size={14} />{/if}
+      {#if option.swatch}<span class="segmented-toggle__swatch" style:background={option.swatch} aria-hidden="true"></span>{/if}
+      {option.label}
+    </Button>
   {/each}
 </div>

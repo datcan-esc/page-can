@@ -25,16 +25,12 @@ async function createStorageHarness(initialState = {}) {
   });
 
   const storage = await server.ssrLoadModule('/lib/storage.ts');
-  const scratchpad = await server.ssrLoadModule('/lib/scratchpad.ts');
   const todos = await server.ssrLoadModule('/lib/todos.ts');
   const utils = await server.ssrLoadModule('/lib/utils.ts');
   const bookmarks = await server.ssrLoadModule('/lib/bookmarks.ts');
-  const notePreferences = await server.ssrLoadModule('/lib/note-preferences.ts');
   return {
     state,
     bookmarks,
-    notePreferences,
-    scratchpad,
     storage,
     todos,
     utils,
@@ -132,12 +128,24 @@ test('storage sınırları ve todo migration', async (t) => {
       assert.equal(settings.pomodoro.idleMinutes, 15);
       assert.equal(settings.pomodoro.checkInMinutes, 60);
       assert.equal(settings.media.shortcut, '');
-      assert.deepEqual(settings.shortcuts, { revealKey: 'Shift', todoFocus: '' });
+      assert.equal(settings.shortcuts.revealKey, 'Shift');
+      assert.equal(settings.shortcuts.todoFocus, 'T');
+      assert.equal(settings.shortcuts.notesFocus, 'N');
+      assert.equal(settings.shortcuts.help, 'Shift+?');
+      assert.match(settings.shortcuts.palette, /^(Meta|Ctrl)\+K$/);
+
+      assert.equal(harness.storage.normalizeSettings({
+        shortcuts: { todoFocus: '' },
+      }).shortcuts.todoFocus, '');
 
       const shortcuts = harness.storage.normalizeSettings({
-        shortcuts: { revealKey: 'Alt', todoFocus: 'Ctrl+T' },
+        shortcuts: { revealKey: 'Alt', todoFocus: 'Ctrl+T', notesFocus: '', palette: 'Alt+P', help: 42 },
       });
-      assert.deepEqual(shortcuts.shortcuts, { revealKey: 'Alt', todoFocus: 'Ctrl+T' });
+      assert.equal(shortcuts.shortcuts.revealKey, 'Alt');
+      assert.equal(shortcuts.shortcuts.todoFocus, 'Ctrl+T');
+      assert.equal(shortcuts.shortcuts.notesFocus, '');
+      assert.equal(shortcuts.shortcuts.palette, 'Alt+P');
+      assert.equal(shortcuts.shortcuts.help, 'Shift+?');
     } finally {
       await harness.close();
     }
@@ -345,63 +353,6 @@ test('storage sınırları ve todo migration', async (t) => {
       ], tags);
       assert.deepEqual(harness.state.local.activeTodos[0].tagIds, ['work']);
       assert.deepEqual(harness.state.local.todoTags.map((tag) => tag.id), ['work']);
-    } finally {
-      await harness.close();
-    }
-  });
-
-  await t.test('metin alanını yerelde saklar ve 3.000 kelimeyle sınırlar', async () => {
-    const harness = await createStorageHarness();
-    try {
-      const longText = `${Array.from({ length: 3_010 }, (_, index) => `kelime-${index}`).join(' ')}\r\nson`;
-      await harness.storage.saveScratchpadText(longText);
-
-      const stored = await harness.storage.loadScratchpadText();
-      assert.equal(harness.scratchpad.countScratchpadWords(stored), 3_000);
-      assert.equal(stored.includes('\r'), false);
-      assert.equal(harness.state.local.scratchpadText, stored);
-      assert.equal(harness.storage.storageKeys.scratchpad, 'scratchpadText');
-
-      await harness.storage.clearScratchpadText();
-      assert.equal(await harness.storage.loadScratchpadText(), '');
-      assert.equal('scratchpadText' in harness.state.local, false);
-    } finally {
-      await harness.close();
-    }
-  });
-
-  await t.test('not defterinin yalnızca küçük arayüz durumunu tarayıcıda saklar', async () => {
-    const harness = await createStorageHarness({
-      local: {
-        notesUiState: {
-          hasNotes: true,
-          lastNote: { category: 'Promptlar', fileName: 'Kod.txt' },
-          lastCategory: 'Promptlar',
-          migrationVersion: 1,
-          folderColors: {
-            Promptlar: 'purple',
-            Arşiv: 'invalid',
-            constructor: 'red',
-          },
-          unexpected: 'ignored',
-        },
-      },
-    });
-    try {
-      assert.deepEqual(await harness.notePreferences.loadNotesUiState(), {
-        hasNotes: true,
-        lastNote: { category: 'Promptlar', fileName: 'Kod.txt' },
-        lastCategory: 'Promptlar',
-        migrationVersion: 1,
-        folderColors: { Promptlar: 'purple' },
-      });
-      await harness.notePreferences.updateNotesUiState({ hasNotes: false, lastCategory: null });
-      assert.equal(harness.state.local.notesUiState.hasNotes, false);
-      assert.equal(harness.state.local.notesUiState.lastCategory, null);
-      assert.deepEqual(
-        harness.state.local.notesUiState.lastNote,
-        { category: 'Promptlar', fileName: 'Kod.txt' },
-      );
     } finally {
       await harness.close();
     }

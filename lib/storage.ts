@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS, DEFAULT_TIMER } from './defaults';
 import { FAVORITE_CARD_LIMIT, FOLDER_APP_LIMIT } from './display-limits';
-import { normalizeScratchpadText } from './scratchpad';
 import {
   TODO_TAG_LIMIT,
   TODO_TAGS_PER_TODO_LIMIT,
@@ -34,7 +33,6 @@ const LOCAL_COMPLETED_TODOS_KEY = 'completedTodos';
 const LOCAL_TODO_TAGS_KEY = 'todoTags';
 const LOCAL_TIMER_KEY = 'pomodoroState';
 const LOCAL_STATS_KEY = 'dailyStats';
-const LOCAL_SCRATCHPAD_KEY = 'scratchpadText';
 export const FOCUS_STATS_RETENTION_DAYS = 31;
 
 type UnknownRecord = Record<string, unknown>;
@@ -136,6 +134,9 @@ export function normalizeSettings(value: unknown): AppSettings {
         shortcuts.todoFocus,
         DEFAULT_SETTINGS.shortcuts.todoFocus,
       ).slice(0, 64),
+      notesFocus: stringValue(shortcuts.notesFocus, DEFAULT_SETTINGS.shortcuts.notesFocus).slice(0, 64),
+      palette: stringValue(shortcuts.palette, DEFAULT_SETTINGS.shortcuts.palette).slice(0, 64),
+      help: stringValue(shortcuts.help, DEFAULT_SETTINGS.shortcuts.help).slice(0, 64),
     },
   };
 }
@@ -530,21 +531,6 @@ export async function saveStats(stats: DailyStat[]): Promise<void> {
   });
 }
 
-export async function loadScratchpadText(): Promise<string> {
-  const result = await browser.storage.local.get(LOCAL_SCRATCHPAD_KEY);
-  return normalizeScratchpadText(result[LOCAL_SCRATCHPAD_KEY]);
-}
-
-export async function saveScratchpadText(text: string): Promise<void> {
-  await browser.storage.local.set({
-    [LOCAL_SCRATCHPAD_KEY]: normalizeScratchpadText(text),
-  });
-}
-
-export async function clearScratchpadText(): Promise<void> {
-  await browser.storage.local.remove(LOCAL_SCRATCHPAD_KEY);
-}
-
 export const storageKeys = {
   settings: SYNC_SETTINGS_KEY,
   favorites: LOCAL_FAVORITES_KEY,
@@ -554,5 +540,4 @@ export const storageKeys = {
   todoTags: LOCAL_TODO_TAGS_KEY,
   timer: LOCAL_TIMER_KEY,
   stats: LOCAL_STATS_KEY,
-  scratchpad: LOCAL_SCRATCHPAD_KEY,
 } as const;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { todoKeyAction } from '../../lib/todo-keys';
   import {
     TODO_DRAFT_MAX_LENGTH,
     TODO_TEXT_MAX_LENGTH,
@@ -12,7 +13,10 @@
   } from '../../lib/todos';
   import type { TodoTag } from '../../lib/types';
   import { createId } from '../../lib/utils';
-  import Chip from '../ui/Chip.svelte';
+  import Button from '../ui/Button.svelte';
+  import Badge from '../ui/Badge.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import './todo-popover.css';
   import Input from '../ui/Input.svelte';
   import './todo-text-field.css';
 
@@ -23,9 +27,11 @@
   export let onCommit: (value: string) => void;
   export let onCancel: (() => void) | undefined = undefined;
   export let commitOnBlur = false;
+  export let onBlurCommit: ((value: string) => void) | undefined = undefined;
   export let trailing = false;
   export let tags: TodoTag[] = [];
   export let enableTagSuggestions = false;
+  export let onNavigateTodos: (() => void) | undefined = undefined;
 
   let field: Input;
   let className = '';
@@ -62,11 +68,12 @@
     field?.focus();
   }
 
-  export function focusAtEnd() {
+  export function focusAt(position: number) {
     field?.focus();
     const activeElement = document.activeElement;
     if (activeElement instanceof HTMLTextAreaElement) {
-      activeElement.setSelectionRange(value.length, value.length);
+      activeElement.setSelectionRange(position, position);
+      refreshTrigger(activeElement);
     }
   }
 
@@ -115,7 +122,14 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.isComposing) return;
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.shiftKey) return;
+    if (onNavigateTodos && todoKeyAction(event, 'composer', true, value.length === 0) === 'first') {
+      event.preventDefault();
+      event.stopPropagation();
+      onNavigateTodos();
+      return;
+    }
 
     if (
       suggestionsOpen
@@ -144,7 +158,7 @@
       return;
     }
 
-    if (suggestionsOpen && event.key === 'Escape') {
+    if (suggestionsOpen && event.key === 'Escape' && !onCancel) {
       event.preventDefault();
       event.stopPropagation();
       suggestionsSuppressed = true;
@@ -170,7 +184,10 @@
 
   function handleBlur() {
     trigger = null;
-    if (commitOnBlur) commit();
+    if (commitOnBlur) {
+      if (onBlurCommit) onBlurCommit(value);
+      else commit();
+    }
   }
 </script>
 
@@ -208,34 +225,50 @@
       role="listbox"
       aria-label="Etiket önerileri"
     >
+      {#if matchingTags.length}
+        <div class="tag-menu__label" aria-hidden="true">Etiketler</div>
+      {/if}
       {#each matchingTags as tag, index (tag.id)}
-        <Chip
+        <button
+          type="button"
           id={`${suggestionsId}-${index}`}
-          selected={selectedSuggestion === index}
-          color={tag.color}
-          class="todo-tag-suggestion"
+          class="tag-menu__item"
           role="option"
-          aria-label={`#${tag.name}`}
+          tabindex={-1}
           aria-selected={selectedSuggestion === index}
           onmousedown={(event: MouseEvent) => event.preventDefault()}
           onmouseenter={() => (selectedSuggestion = index)}
           onclick={() => void selectSuggestion(index)}
-        >#{tag.name}</Chip>
+        >
+          <Badge color={tag.color}>#{tag.name}</Badge>
+          <kbd class="tag-menu__enter" aria-hidden="true">↵</kbd>
+        </button>
       {/each}
       {#if createName}
-        <Chip
+        {#if matchingTags.length}<div class="tag-menu__separator" role="presentation"></div>{/if}
+        <button
+          type="button"
           id={`${suggestionsId}-${matchingTags.length}`}
-          selected={selectedSuggestion === matchingTags.length}
-          color={todoTagColor(createName)}
-          class="todo-tag-suggestion"
+          class="tag-menu__item tag-menu__item--create"
           role="option"
+          tabindex={-1}
           aria-label={`#${createName} etiketini oluştur`}
           aria-selected={selectedSuggestion === matchingTags.length}
           onmousedown={(event: MouseEvent) => event.preventDefault()}
           onmouseenter={() => (selectedSuggestion = matchingTags.length)}
           onclick={() => void selectSuggestion(matchingTags.length)}
-        >#{createName}</Chip>
+        >
+          <span class="tag-menu__plus" aria-hidden="true"><Icon name="plus" size={12} /></span>
+          <span class="tag-menu__create-label">Oluştur</span>
+          <Badge color={todoTagColor(createName)}>#{createName}</Badge>
+          <kbd class="tag-menu__enter" aria-hidden="true">↵</kbd>
+        </button>
       {/if}
+      <div class="tag-menu__footer" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> gez</span>
+        <span><kbd>↵</kbd> seç</span>
+        <span><kbd>esc</kbd> kapat</span>
+      </div>
     </div>
   {/if}
 </Input>

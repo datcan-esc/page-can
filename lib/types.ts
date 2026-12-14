@@ -46,8 +46,12 @@ export interface MediaPreferences {
 }
 
 export interface ShortcutPreferences {
+  /** Hold to show shortcut hints on the page. */
   revealKey: string;
   todoFocus: string;
+  notesFocus: string;
+  palette: string;
+  help: string;
 }
 
 export interface AppSettings {

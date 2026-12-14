@@ -1,13 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import {
-    isValidTodoTagName,
-    normalizeTodoTagName,
-    todoTagColor,
-    todoTagKey,
-  } from '../../lib/todos';
+  import { onMount, tick } from 'svelte';
+  import { TODO_TAG_COLORS, TODO_TAG_LIMIT, isValidTodoTagName, normalizeTodoTagName, resolveTodoTags, todoTagKey } from '../../lib/todos';
+  import { removeTodoTag } from '../../lib/todo-tags';
   import type { Todo, TodoTag } from '../../lib/types';
-  import Badge from '../ui/Badge.svelte';
   import Button from '../ui/Button.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -20,19 +15,51 @@
   export let tags: TodoTag[];
   export let todos: Todo[];
   export let onChange: (todos: Todo[], tags: TodoTag[]) => void;
+  export let loadCompleted: (() => Promise<Todo[]>) | undefined = undefined;
 
+  let query = '';
   let editingId = '';
   let editingName = '';
   let deletingId = '';
+  let colorId = '';
   let error = '';
-  let renameInput: Input | undefined;
+  let busy = false;
+  let loading = Boolean(loadCompleted);
+  let extraTodos: Todo[] = [];
+  let renameInput: Input;
+  let searchInput: Input;
+  let element: HTMLElement;
+  $: visibleTags = tags.filter((tag) => todoTagKey(tag.name).includes(todoTagKey(query)));
+  $: canCreate = isValidTodoTagName(normalizeTodoTagName(query))
+    && !tags.some((tag) => todoTagKey(tag.name) === todoTagKey(query)) && tags.length < TODO_TAG_LIMIT;
+
+  onMount(() => {
+    searchInput?.focus();
+    let alive = true;
+    if (loadCompleted) void loadCompleted().then((loaded) => {
+      if (alive) extraTodos = loaded;
+    }).catch(() => {
+      if (alive) error = 'Görev sayıları yüklenemedi. Silmeden önce tekrar denenecek.';
+    }).finally(() => { if (alive) loading = false; });
+    return () => { alive = false; };
+  });
 
   function usageCount(tagId: string): number {
-    return todos.filter((todo) => todo.tagIds.includes(tagId)).length;
+    const all = new Map([...extraTodos, ...todos].map((todo) => [todo.id, todo]));
+    return [...all.values()].filter((todo) => todo.tagIds.includes(tagId)).length;
+  }
+
+  async function focusTag(id: string) {
+    await tick();
+    const row = [...element.querySelectorAll<HTMLElement>('[data-tag-id]')]
+      .find((item) => item.dataset.tagId === id);
+    if (row) row.querySelector<HTMLButtonElement>('button')?.focus();
+    else searchInput?.focus();
   }
 
   async function beginRename(tag: TodoTag) {
     deletingId = '';
+    colorId = '';
     editingId = tag.id;
     editingName = tag.name;
     error = '';
@@ -42,112 +69,115 @@
   }
 
   function cancelRename() {
+    const id = editingId;
     editingId = '';
-    editingName = '';
     error = '';
+    void focusTag(id);
   }
 
   function saveRename(tag: TodoTag) {
     const name = normalizeTodoTagName(editingName);
-    if (!isValidTodoTagName(name)) {
-      error = 'Harf, sayı, tire veya alt çizgi kullanın.';
-      return;
-    }
-    if (tags.some((candidate) =>
-      candidate.id !== tag.id && todoTagKey(candidate.name) === todoTagKey(name))) {
+    if (!isValidTodoTagName(name)) { error = 'Harf, sayı, tire veya alt çizgi kullanın.'; return; }
+    if (tags.some((candidate) => candidate.id !== tag.id && todoTagKey(candidate.name) === todoTagKey(name))) {
       error = 'Bu isimde bir etiket zaten var.';
       return;
     }
-    onChange(todos, tags.map((candidate) => candidate.id === tag.id
-      ? { ...candidate, name, color: todoTagColor(name) }
-      : candidate));
+    onChange(todos, tags.map((candidate) => candidate.id === tag.id ? { ...candidate, name } : candidate));
     cancelRename();
   }
 
+  async function confirmDelete(tag: TodoTag) {
+    busy = true;
+    error = '';
+    try {
+      if (loadCompleted) extraTodos = await loadCompleted();
+      deletingId = tag.id;
+      editingId = '';
+      colorId = '';
+      await tick();
+      element.querySelector<HTMLButtonElement>('[data-confirm-delete]')?.focus();
+    } catch {
+      error = 'Görevler yüklenemedi. Lütfen yeniden dene.';
+    } finally { busy = false; }
+  }
+
   function removeTag(tagId: string) {
-    onChange(
-      todos.map((todo) => ({
-        ...todo,
-        tagIds: todo.tagIds.filter((id) => id !== tagId),
-      })),
-      tags.filter((tag) => tag.id !== tagId),
-    );
+    // The card only owns active todos. Pass affected completed todos through its
+    // existing onChange callback, which merges them into the completed bucket.
+    const currentIds = new Set(todos.map((todo) => todo.id));
+    const affected = extraTodos.filter((todo) => !currentIds.has(todo.id) && todo.tagIds.includes(tagId));
+    const next = removeTodoTag([...todos, ...affected], tags, tagId);
+    onChange(next.todos, next.tags);
+    extraTodos = removeTodoTag(extraTodos, tags, tagId).todos;
     deletingId = '';
-    if (editingId === tagId) cancelRename();
+    void tick().then(() => searchInput?.focus());
+  }
+
+  function createTag() {
+    if (!canCreate) return;
+    const resolved = resolveTodoTags([query], tags);
+    onChange(todos, resolved.tags);
+    query = '';
+    searchInput?.focus();
   }
 </script>
 
-<section class="todo-tag-manager" aria-labelledby="todo-tag-manager-heading">
-  <header>
-    <strong id="todo-tag-manager-heading">Kayıtlı etiketler</strong>
-    <p>Yeniden adlandırabilir veya silebilirsin; görevlerin korunur.</p>
-  </header>
-
-  {#if tags.length}
-    <List class="todo-tag-manager__list">
-      {#each tags as tag, index (tag.id)}
-        <ListItem
-          divider={index < tags.length - 1}
-          expanded={editingId === tag.id}
-          actionsVisible={deletingId === tag.id}
-          class="todo-tag-manager__row"
-        >
-          <div class="todo-tag-manager__content">
-            <Badge color={tag.color} size="md">#{tag.name}</Badge>
-            {#if editingId === tag.id}
-              <form class="todo-tag-rename" onsubmit={(event) => { event.preventDefault(); saveRename(tag); }}>
-                <Input
-                  bind:this={renameInput}
-                  bind:value={editingName}
-                  class="todo-tag-rename__input"
-                  maxLength={32}
-                  aria-label={`${tag.name} etiketinin yeni adı`}
-                  aria-invalid={Boolean(error)}
-                  onkeydown={(event: KeyboardEvent) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancelRename();
-                    }
-                  }}
-                />
-                <IconButton label="Yeniden adlandırmayı kaydet" variant="ghost" tone="primary" type="submit">
-                  <Icon name="check" size={15} />
-                </IconButton>
-                <IconButton label="Vazgeç" variant="ghost" onclick={cancelRename}>
-                  <Icon name="close" size={15} />
-                </IconButton>
-              </form>
-              {#if error}<p class="todo-tag-manager__error" role="alert">{error}</p>{/if}
-            {:else}
-              <span class="todo-tag-manager__count">{usageCount(tag.id)} görevde</span>
-            {/if}
+<section bind:this={element} class="todo-tag-manager" aria-label="Etiket yönetimi">
+  <header><strong>Etiketler</strong><span>{tags.length}</span></header>
+  <form onsubmit={(event) => { event.preventDefault(); createTag(); }}>
+    <Input bind:this={searchInput} bind:value={query} icon="search" placeholder="Etiket ara veya oluştur" aria-label="Etiket ara veya oluştur" maxLength={32} />
+    {#if canCreate}
+      <Button variant="ghost" class="todo-menu-item" type="submit"><Icon name="plus" size={15} />Yeni etiket oluştur: #{normalizeTodoTagName(query)}</Button>
+    {/if}
+  </form>
+  {#if error}<p class="todo-tag-manager__error" role="alert">{error}</p>{/if}
+  <List class="todo-tag-manager__list">
+    {#each visibleTags as tag, index (tag.id)}
+      <ListItem divider={index < visibleTags.length - 1} class="todo-tag-manager__row" data-tag-id={tag.id}>
+        <div class="todo-tag-manager__line">
+          <IconButton variant="ghost" label={`${tag.name} etiketinin rengini seç`} aria-expanded={colorId === tag.id}
+            onclick={() => { colorId = colorId === tag.id ? '' : tag.id; editingId = ''; deletingId = ''; }}>
+            <span class="todo-tag-dot" style={`--tag-color: ${tag.color}`}></span>
+          </IconButton>
+          <Button variant="ghost" class="todo-tag-manager__name" onclick={() => void beginRename(tag)}>#{tag.name}</Button>
+          <span class="todo-tag-manager__count">{todos.filter((todo) => !todo.completed && todo.tagIds.includes(tag.id)).length} açık</span>
+          <IconButton variant="ghost" label={`${tag.name} etiketini sil`} disabled={busy || loading} onclick={() => void confirmDelete(tag)}><Icon name="trash" size={15} /></IconButton>
+        </div>
+        {#if editingId === tag.id}
+          <form class="todo-tag-rename" onsubmit={(event) => { event.preventDefault(); saveRename(tag); }}>
+            <Input bind:this={renameInput} bind:value={editingName} maxLength={32} aria-label="Etiketin yeni adı" aria-invalid={Boolean(error)}
+              onkeydown={(event: KeyboardEvent) => {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRename(); }
+              }} />
+            <IconButton variant="ghost" type="submit" label="Etiket adını kaydet"><Icon name="check" size={15} /></IconButton>
+            <IconButton variant="ghost" label="Yeniden adlandırmaktan vazgeç" onclick={cancelRename}><Icon name="close" size={15} /></IconButton>
+          </form>
+        {/if}
+        {#if colorId === tag.id}
+          <div class="todo-tag-colors" role="toolbar" tabindex="-1" aria-label={`${tag.name} rengi`} onkeydown={(event) => {
+            if (event.key === 'Escape') { event.stopPropagation(); colorId = ''; void focusTag(tag.id); }
+          }}>
+            {#each TODO_TAG_COLORS as color, colorIndex}
+              <IconButton variant="ghost" label={`Renk ${colorIndex + 1}`} aria-pressed={tag.color === color}
+                style={`--tag-color: ${color}`} class="todo-tag-color"
+                onclick={() => onChange(todos, tags.map((item) => item.id === tag.id ? { ...item, color } : item))}>
+                {#if tag.color === color}<Icon name="check" size={15} />{:else}<span class="todo-tag-dot"></span>{/if}
+              </IconButton>
+            {/each}
           </div>
-
-          <svelte:fragment slot="actions">
-            {#if editingId !== tag.id}
-              {#if deletingId === tag.id}
-                <div class="todo-tag-delete-confirm">
-                  <span>Kaldırılsın mı?</span>
-                  <Button variant="ghost" size="sm" onclick={() => (deletingId = '')}>Vazgeç</Button>
-                  <Button variant="ghost" tone="danger" size="sm" onclick={() => removeTag(tag.id)}>Sil</Button>
-                </div>
-              {:else}
-                <div class="todo-tag-manager__actions">
-                  <IconButton label={`${tag.name} etiketini yeniden adlandır`} variant="ghost" onclick={() => void beginRename(tag)}>
-                    <Icon name="edit" size={15} />
-                  </IconButton>
-                  <IconButton label={`${tag.name} etiketini sil`} variant="ghost" tone="danger" onclick={() => { editingId = ''; deletingId = tag.id; }}>
-                    <Icon name="trash" size={15} />
-                  </IconButton>
-                </div>
-              {/if}
-            {/if}
-          </svelte:fragment>
-        </ListItem>
-      {/each}
-    </List>
-  {:else}
-    <EmptyState text="Henüz kalıcı bir etiket yok." />
-  {/if}
+        {/if}
+        {#if deletingId === tag.id}
+          <div class="todo-tag-delete-confirm" role="alertdialog" tabindex="-1" aria-label="Etiketi silmeyi onayla" onkeydown={(event) => {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); deletingId = ''; void focusTag(tag.id); }
+          }}>
+            <p>{usageCount(tag.id)} görevden kaldırılacak. Görevler korunur.</p>
+            <Button variant="ghost" size="sm" onclick={() => { deletingId = ''; void focusTag(tag.id); }}>Vazgeç</Button>
+            <Button variant="ghost" tone="danger" size="sm" data-confirm-delete onclick={() => removeTag(tag.id)}>Etiketi sil</Button>
+          </div>
+        {/if}
+      </ListItem>
+    {:else}
+      <EmptyState text={query ? 'Eşleşen etiket yok.' : 'Henüz etiket yok. # ile bir etiket oluştur.'} />
+    {/each}
+  </List>
 </section>

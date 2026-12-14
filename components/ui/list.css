@@ -12,7 +12,7 @@
   align-items: var(--list-item-align, center);
   gap: var(--list-item-gap, 9px);
   padding: var(--list-item-padding, 0 5px);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   transition: background-color var(--transition-fast);
 }
 
@@ -88,16 +88,16 @@
 .list-item.actions-overlay:not(.expanded).actions-visible .list-item__content {
   -webkit-mask-image: linear-gradient(
     to right,
-    black 0,
-    black calc(100% - 84px),
-    transparent calc(100% - 64px),
+    var(--mask-opaque) 0,
+    var(--mask-opaque) calc(100% - var(--list-item-actions-space, 84px)),
+    transparent calc(100% - var(--list-item-actions-space, 84px) + 20px),
     transparent 100%
   );
   mask-image: linear-gradient(
     to right,
-    black 0,
-    black calc(100% - 84px),
-    transparent calc(100% - 64px),
+    var(--mask-opaque) 0,
+    var(--mask-opaque) calc(100% - var(--list-item-actions-space, 84px)),
+    transparent calc(100% - var(--list-item-actions-space, 84px) + 20px),
     transparent 100%
   );
   -webkit-mask-repeat: no-repeat;

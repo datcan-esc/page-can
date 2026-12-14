@@ -17,7 +17,7 @@
   height: 44px;
   min-width: 0;
   padding: 0 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 
 .clock-card .card__body {
@@ -30,8 +30,8 @@
 
 .clock-card__time {
   color: var(--text);
-  font-size: 24px;
-  font-weight: 620;
+  font-size: var(--type-2xl);
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -45,8 +45,8 @@
 
 .clock-card__date {
   color: var(--text);
-  font-size: 16px;
-  font-weight: 540;
+  font-size: var(--type-lg);
+  font-weight: var(--weight-medium);
   line-height: 1;
   letter-spacing: -0.025em;
   text-transform: capitalize;

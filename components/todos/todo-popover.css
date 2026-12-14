@@ -1,0 +1,77 @@
+.todo-popover {
+  --popover-min-width: 190px;
+  --popover-max-width: 360px;
+  --popover-padding: var(--space-1);
+  max-height: calc(100dvh - var(--space-6));
+  overflow-y: auto;
+  color: var(--card-text);
+  background: var(--floating-bg);
+  border-color: var(--floating-border);
+  box-shadow: var(--floating-shadow);
+  -webkit-backdrop-filter: blur(var(--floating-blur));
+  backdrop-filter: blur(var(--floating-blur));
+}
+
+.todo-menu-item.button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--card-text);
+  font-size: var(--type-md);
+  font-weight: var(--weight-body);
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.todo-menu-item.button--tone-danger {
+  color: var(--danger);
+}
+
+.todo-menu-item:focus-visible,
+.todo-menu-item:hover {
+  background: var(--card-surface-hover);
+}
+
+.todo-menu-item kbd {
+  margin-left: auto;
+  padding: 0 5px;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-2xs);
+  border: 1px solid var(--floating-border);
+  border-radius: var(--radius-xs);
+}
+
+.todo-menu-item__label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.todo-menu-divider {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--floating-border);
+}
+
+.todo-tag-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  flex: 0 0 var(--space-2);
+  background: var(--tag-color);
+  border-radius: var(--radius-pill);
+}
+
+.todo-match {
+  color: inherit;
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
+  border-radius: var(--radius-xs);
+}
+
+.todo-search-status {
+  margin: var(--space-1) 0;
+  color: var(--muted);
+  font-size: var(--type-xs);
+}

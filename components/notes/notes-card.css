@@ -1,0 +1,163 @@
+.notes-card .card__action { gap: 2px; }
+
+.notes-card .card__body {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.notes-quick {
+  position: relative;
+  display: block;
+}
+
+.notes-quick textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--control-height);
+  max-height: 120px;
+  padding: 10px 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-title);
+  line-height: 1.35;
+  background: var(--surface-soft);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  outline: none;
+  resize: none;
+  field-sizing: content;
+}
+
+.notes-quick textarea:focus-visible { outline: none; }
+
+.notes-quick textarea:focus {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.notes-quick textarea::placeholder { color: var(--muted); }
+
+.notes-quick__hint.shortcut-hint {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+}
+
+.notes-card__list.list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.notes-card__row.list-item {
+  flex: 0 0 48px;
+}
+
+.notes-card__link {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.notes-card__link:focus-visible {
+  outline: none;
+}
+
+.notes-card__icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border: 1px solid color-mix(in srgb, var(--text) 4%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.notes-card__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notes-card__copy strong,
+.notes-card__copy span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-card__copy strong {
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+  line-height: 1.25;
+}
+
+.notes-card__copy span {
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.35;
+}
+
+.notes-card__empty {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  text-align: center;
+}
+
+.notes-card__more {
+  justify-self: center;
+  margin-top: 6px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-body);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.notes-card__more:hover { color: var(--text); background: var(--surface-hover); }
+
+.notes-card__undo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+
+.notes-card__undo button {
+  padding: 2px 6px;
+  color: var(--primary);
+  font: inherit;
+  font-weight: var(--weight-title);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.notes-card__undo button:hover { background: var(--surface-hover); }
+
+.notes-card__row.list-item {
+  --list-item-actions-space: 44px;
+}
