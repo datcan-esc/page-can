@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { todoKeyAction } from '../../lib/todo-keys';
   import {
     TODO_DRAFT_MAX_LENGTH,
     TODO_TEXT_MAX_LENGTH,
@@ -26,6 +27,7 @@
   export let trailing = false;
   export let tags: TodoTag[] = [];
   export let enableTagSuggestions = false;
+  export let onNavigateTodos: (() => void) | undefined = undefined;
 
   let field: Input;
   let className = '';
@@ -62,11 +64,12 @@
     field?.focus();
   }
 
-  export function focusAtEnd() {
+  export function focusAt(position: number) {
     field?.focus();
     const activeElement = document.activeElement;
     if (activeElement instanceof HTMLTextAreaElement) {
-      activeElement.setSelectionRange(value.length, value.length);
+      activeElement.setSelectionRange(position, position);
+      refreshTrigger(activeElement);
     }
   }
 
@@ -115,7 +118,14 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.isComposing) return;
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.shiftKey) return;
+    if (onNavigateTodos && todoKeyAction(event, 'composer', true, value.length === 0) === 'first') {
+      event.preventDefault();
+      event.stopPropagation();
+      onNavigateTodos();
+      return;
+    }
 
     if (
       suggestionsOpen
@@ -144,7 +154,7 @@
       return;
     }
 
-    if (suggestionsOpen && event.key === 'Escape') {
+    if (suggestionsOpen && event.key === 'Escape' && !onCancel) {
       event.preventDefault();
       event.stopPropagation();
       suggestionsSuppressed = true;

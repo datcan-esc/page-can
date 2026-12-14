@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { resolveTodoTags } from '../../lib/todos';
+  import { createId } from '../../lib/utils';
   import type { Todo, TodoTag } from '../../lib/types';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
@@ -7,6 +9,9 @@
   import Icon from '../ui/Icon.svelte';
   import Input from '../ui/Input.svelte';
   import TodoFilters from './TodoFilters.svelte';
+  import TodoComposer from './TodoComposer.svelte';
+  import TodoUndo from './TodoUndo.svelte';
+  import TodoKeyboardLegend from './TodoKeyboardLegend.svelte';
   import TodoRows from './TodoRows.svelte';
   import TodoTagManager from './TodoTagManager.svelte';
   import './todo-filter-transition.css';
@@ -26,6 +31,8 @@
 
   type DialogView = 'tasks' | 'tags';
 
+  let composer: TodoComposer | undefined;
+  let undo: TodoUndo | undefined;
   let query = '';
   let dialogView: DialogView = 'tasks';
   let activeTodoRows: TodoRows | undefined;
@@ -65,6 +72,24 @@
 
   function matchesTag(todo: Todo, tagId: string) {
     return !tagId || todo.tagIds.includes(tagId);
+  }
+
+  function addTodo(title: string, tagNames: string[]) {
+    const resolved = resolveTodoTags(
+      selectedTag ? [selectedTag.name, ...tagNames] : tagNames,
+      tags,
+    );
+    onChange([...todos, {
+      id: createId('todo'), title, tagIds: resolved.tagIds,
+      completed: false, createdAt: Date.now(),
+    }], resolved.tags);
+  }
+
+  async function restoreTodo(todo: Todo) {
+    onChange([...todos.filter((item) => item.id !== todo.id), todo]);
+    await tick();
+    const rows = todo.completed ? completedTodoRows : activeTodoRows;
+    await rows?.focusId(todo.id, true);
   }
 
   function updateSubset(original: Todo[], updated: Todo[], nextTags = tags) {
@@ -136,6 +161,13 @@
     {#if dialogView === 'tags'}
       <TodoTagManager {tags} {todos} onChange={updateWorkspace} />
     {:else}
+      <TodoComposer
+        bind:this={composer}
+        {tags}
+        onAdd={addTodo}
+        onNavigateTodos={() => focusTodoRows(1)}
+        placeholder={selectedTag ? `#${selectedTag.name} için görev ekle` : 'Görev ekle · # ile etiketle'}
+      />
       <TodoFilters
         {tags}
         {todos}
@@ -161,6 +193,9 @@
               <TodoRows
                 bind:this={activeTodoRows}
                 todos={active}
+                onDelete={(todo) => undo?.remember(todo)}
+                onFocusComposer={() => composer?.focus()}
+                completionFeedbackDuration={240}
                 {tags}
                 focusRequest={active.length ? rowFocusRequest : 0}
                 onChange={(updated, nextTags) => updateSubset(active, updated, nextTags)}
@@ -182,6 +217,8 @@
                 <TodoRows
                   bind:this={completedTodoRows}
                   todos={completed}
+                  onDelete={(todo) => undo?.remember(todo)}
+                  onFocusComposer={() => composer?.focus()}
                   {tags}
                   focusRequest={!active.length && completed.length ? rowFocusRequest : 0}
                   onChange={(updated, nextTags) => updateSubset(completed, updated, nextTags)}
@@ -194,6 +231,8 @@
           </div>
         </div>
       {/key}
+      <TodoKeyboardLegend visible={showShortcutHints} />
     {/if}
+    <TodoUndo bind:this={undo} scopeSelector=".dialog-panel" onRestore={restoreTodo} />
   </div>
 </Dialog>

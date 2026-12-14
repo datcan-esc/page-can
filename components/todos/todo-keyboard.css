@@ -1,0 +1,31 @@
+.todo-keyboard-legend,
+.todo-undo {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+
+.todo-keyboard-legend {
+  margin: 8px 0 0;
+  white-space: nowrap;
+}
+
+.todo-keyboard-legend .shortcut-hint {
+  min-width: 0;
+  height: auto;
+  padding: 2px 3px;
+  font-size: inherit;
+  box-shadow: none;
+}
+
+.todo-undo:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.todo-undo button {
+  color: var(--primary);
+  font-size: inherit;
+}

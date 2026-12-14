@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
+  import { todoKeyAction } from '../../lib/todo-keys';
   import { parseTodoDraft, resolveTodoTags, todoDraftText } from '../../lib/todos';
   import type { Todo, TodoTag } from '../../lib/types';
   import Badge from '../ui/Badge.svelte';
@@ -23,6 +24,8 @@
   export let onLimitClick: (() => void) | undefined = undefined;
   export let focusRequest = 0;
   export let completionFeedbackDuration = 0;
+  export let onDelete: (todo: Todo) => void;
+  export let onFocusComposer: () => void;
 
   let editingId = '';
   let editingTitle = '';
@@ -30,6 +33,8 @@
   let editingInput: TodoTextField | undefined;
   let listElement: HTMLDivElement | undefined;
   let activeRowId = '';
+  let pendingFocus: { id: string; afterRemoval?: string } | undefined;
+  let pendingDeletion: Todo | undefined;
   let handledFocusRequest = 0;
   let motionDuration = 170;
   let completingIds = new Set<string>();
@@ -42,6 +47,19 @@
   $: if (focusRequest && focusRequest !== handledFocusRequest) {
     handledFocusRequest = focusRequest;
     void focusEdge(1);
+  }
+
+  // App persists changes before supplying new props; tick alone does not wait for storage.
+  $: if (pendingDeletion && !todos.some((todo) => todo.id === pendingDeletion?.id)) {
+    onDelete(pendingDeletion);
+    pendingDeletion = undefined;
+  }
+  $: if (pendingFocus && !todos.some((todo) => todo.id === pendingFocus?.afterRemoval)) {
+    if (pendingFocus.afterRemoval || !pendingFocus.id || todos.some((todo) => todo.id === pendingFocus?.id)) {
+      const request = pendingFocus;
+      pendingFocus = undefined;
+      void focusId(request.id);
+    }
   }
 
   onMount(() => {
@@ -85,16 +103,17 @@
     expandedId = expandedId === todo.id ? '' : todo.id;
   }
 
-  async function beginEdit(todo: Todo) {
+  async function beginEdit(todo: Todo, tag = false) {
     expandedId = '';
     editingId = todo.id;
-    editingTitle = todoDraftText(todo, tags);
+    editingTitle = `${tag ? '# ' : ''}${todoDraftText(todo, tags)}`;
     await tick();
-    editingInput?.focusAtEnd();
+    editingInput?.focusAt(tag ? 1 : editingTitle.length);
   }
 
   function finishEdit(value = editingTitle) {
     if (!editingId) return;
+    const id = editingId;
     const draft = parseTodoDraft(value);
     if (draft.title) {
       const resolved = resolveTodoTags(draft.tagNames, tags);
@@ -108,17 +127,25 @@
     editingId = '';
     editingTitle = '';
     expandedId = '';
+    void focusId(id);
   }
 
   function cancelEdit() {
+    const id = editingId;
     editingId = '';
     editingTitle = '';
     expandedId = '';
+    if (id) void focusId(id);
   }
 
-  function remove(id: string) {
-    if (editingId === id) cancelEdit();
-    onChange(todos.filter((item) => item.id !== id));
+  function remove(todo: Todo) {
+    const index = todos.findIndex((item) => item.id === todo.id);
+    const fallbackId = todos[index + 1]?.id ?? todos[index - 1]?.id ?? '';
+    editingId = '';
+    editingTitle = '';
+    pendingDeletion = todo;
+    pendingFocus = { id: fallbackId, afterRemoval: todo.id };
+    onChange(todos.filter((item) => item.id !== todo.id));
   }
 
   function handleEditAction(todo: Todo) {
@@ -132,6 +159,7 @@
   function rowElements(): HTMLElement[] {
     return listElement
       ? [...listElement.querySelectorAll<HTMLElement>('[data-todo-row]')]
+        .filter((row) => todos.some((todo) => todo.id === row.dataset.todoId))
       : [];
   }
 
@@ -148,38 +176,39 @@
     focusRow(direction < 0 ? rows[rows.length - 1] : rows[0]);
   }
 
-  async function handleRowKeydown(event: KeyboardEvent, todo: Todo) {
-    if (
-      event.target !== event.currentTarget
-      || event.altKey
-      || event.ctrlKey
-      || event.metaKey
-      || event.shiftKey
-    ) return;
-
-    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-      event.preventDefault();
-      event.stopPropagation();
-      const rows = rowElements();
-      const currentIndex = rows.indexOf(event.currentTarget as HTMLElement);
-      let nextIndex = currentIndex;
-      if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - 1);
-      if (event.key === 'ArrowDown') nextIndex = Math.min(rows.length - 1, currentIndex + 1);
-      if (event.key === 'Home') nextIndex = 0;
-      if (event.key === 'End') nextIndex = rows.length - 1;
-      focusRow(rows[nextIndex]);
+  export async function focusId(id: string, waitForUpdate = false) {
+    if (waitForUpdate) {
+      pendingFocus = { id };
       return;
     }
+    await tick();
+    const row = rowElements().find((item) => item.dataset.todoId === id);
+    if (row) focusRow(row);
+    else onFocusComposer();
+  }
 
-    if (event.key !== 'Enter' || event.repeat) return;
+  async function handleRowKeydown(event: KeyboardEvent, todo: Todo) {
+    if (event.target !== event.currentTarget) return;
+    const action = todoKeyAction(event, 'row');
+    // Undo belongs to the entire card/dialog, including its buttons and filters.
+    if (!action || action === 'undo') return;
     event.preventDefault();
     event.stopPropagation();
-    const currentIndex = todos.findIndex((item) => item.id === todo.id);
-    const fallbackId = todos[currentIndex + 1]?.id ?? todos[currentIndex - 1]?.id ?? '';
-    activeRowId = fallbackId;
-    toggle(todo);
-    await tick();
-    focusRow(rowElements().find((row) => row.dataset.todoId === fallbackId));
+
+    const rows = rowElements();
+    const currentIndex = rows.indexOf(event.currentTarget as HTMLElement);
+    if (action === 'next') focusRow(rows[Math.min(rows.length - 1, currentIndex + 1)]);
+    else if (action === 'previous') focusRow(rows[Math.max(0, currentIndex - 1)]);
+    else if (action === 'first') focusRow(rows[0]);
+    else if (action === 'last') focusRow(rows[rows.length - 1]);
+    else if (action === 'composer') onFocusComposer();
+    else if (action === 'edit' || action === 'tag') await beginEdit(todo, action === 'tag');
+    else if (action === 'delete') await remove(todo);
+    else if (action === 'toggle') {
+      const fallbackId = todos[currentIndex + 1]?.id ?? todos[currentIndex - 1]?.id ?? '';
+      pendingFocus = { id: fallbackId, afterRemoval: todo.id };
+      toggle(todo);
+    }
   }
 </script>
 
@@ -206,7 +235,7 @@
         data-todo-id={todo.id}
         tabindex={activeRowId === todo.id ? 0 : -1}
         aria-busy={completing}
-        aria-keyshortcuts="ArrowUp ArrowDown Home End Enter"
+        aria-keyshortcuts="j k ArrowUp ArrowDown Home End x Space e Enter Backspace Delete # Escape"
         onfocus={() => (activeRowId = todo.id)}
         onkeydown={(event: KeyboardEvent) => void handleRowKeydown(event, todo)}
       >
@@ -285,7 +314,7 @@
             onmousedown={(event: MouseEvent) => {
               if (editingId === todo.id) event.preventDefault();
             }}
-            onclick={() => remove(todo.id)}
+            onclick={() => void remove(todo)}
           >
             <Icon name="close" size={15} strokeWidth={2.1} />
           </IconButton>
