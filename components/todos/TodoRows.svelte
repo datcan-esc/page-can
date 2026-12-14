@@ -111,12 +111,6 @@
     if (editingId === todo.id) cancelEdit();
   }
 
-  const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-  function formatTodoDate(timestamp: number): string {
-    return dateFormat.format(new Date(timestamp));
-  }
-
   function toggleExpanded(todo: Todo) {
     expandedId = expandedId === todo.id ? '' : todo.id;
   }
@@ -317,18 +311,8 @@
             onclick={() => toggleExpanded(todo)}
           >
             {#if open}
-              <!-- Expanded: full text first at full width, then tags and dates on their own line. -->
-              <span class="todo-detail">
-                <span class="todo-detail__text"><TodoHighlight text={todo.title} terms={searchTerms.text} /></span>
-                <span class="todo-detail__meta">
-                  {#each todoTags as tag (tag.id)}
-                    <Badge color={tag.color}>#<TodoHighlight text={tag.name} terms={searchTerms.tags} /></Badge>
-                  {/each}
-                  <span class="todo-detail__date">
-                    {formatTodoDate(todo.createdAt)} eklendi{#if todo.completed && todo.completedAt} · {formatTodoDate(todo.completedAt)} tamamlandı{/if}
-                  </span>
-                </span>
-              </span>
+              <!-- Expanded: the task exactly as typed (tags included), simply wrapped. -->
+              <span class="todo-title__full"><TodoHighlight text={todoDraftText(todo, tags)} terms={[...searchTerms.text, ...searchTerms.tags]} /></span>
             {:else}
               <span
                 class:todo-title__content--untagged={!todoTags.length}
