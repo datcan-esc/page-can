@@ -83,6 +83,8 @@ Ardından Chromium tabanlı tarayıcıda:
 
 WXT açıkken yapılan değişiklikler development paketine aktarılır. Manifest veya izin değişikliklerinden sonra uzantılar ekranındaki yenile düğmesini kullanın. Uzantı ilk kez yüklendiyse ya da yeniden yüklendiyse, önceden açık YouTube / YouTube Music sekmelerini de bir kez yenileyin; Chromium bildirime dayalı içerik betiklerini mevcut sayfaya geriye dönük olarak eklemez.
 
+`wxt.config.ts` içindeki manifest `key` alanı, proje klasörü taşınsa da paketlenmemiş uzantının kimliğini sabit tutar. Bu RSA 2048 açık anahtarını değiştirmeyin. Eşleşen özel anahtar repo kökündeki `extension-key.pem` dosyasında yerel olarak saklanır ve `.gitignore` ile Git dışında tutulur; geliştirme ve build için özel anahtar gerekmez. Daha önce anahtarsız yüklenen uzantı farklı bir kimlik kullanabilir; yeni anahtarlı sürüme geçmeden önce eski sürümdeki verilerinizi yedekleyin.
+
 ## Production build
 
 ```bash
@@ -122,6 +124,8 @@ npm run zip
 | Tarayıcı yer imleri | Yalnızca `chrome.bookmarks` üzerinden okunur |
 
 Wallpaper cihazdan dışarı gönderilmez. Seçilen fotoğraf en fazla 3840×2160 sınırına küçültülür, WebP olarak sıkıştırılır ve yerel IndexedDB içinde saklanır.
+
+Ayarlar → **Yedekleme** bölümünden `page-can-yedek-YYYY-MM-DD.json` dosyası indirilebilir ve geri yüklenebilir. Yedek, `chrome.storage.sync` ve `chrome.storage.local` içindeki tüm anahtarları (notlarla ilgili anahtarlar dahil) değiştirmeden ve varsa IndexedDB duvar kâğıdını base64 veri URL'si olarak içerir. Geri yükleme dosyayı doğrular, onay ister, iki storage alanını ve duvar kâğıdını yedekle değiştirir, ardından sayfayı yeniler. Yedekte duvar kâğıdı yoksa mevcut duvar kâğıdı kaldırılır. Yerel `.txt` not dosyaları, IndexedDB'deki not klasörü bağlantısı ve kurtarma taslağı ile tarayıcı yer imleri bu yedeğe dahil değildir.
 
 Not defteri yalnızca kullanıcının sistem klasör seçicisinde açıkça bağladığı klasöre erişir. Ana klasördeki `.txt` dosyaları “Kategorisiz”, doğrudan alt klasörler ise kategori olarak görünür. Not gövdeleri tarayıcı storage'ına taşınmaz; yalnızca beklenmedik kapanışta son değişikliği korumak için tek aktif kurtarma taslağı geçici olarak IndexedDB'de tutulur.
 

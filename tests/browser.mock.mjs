@@ -21,6 +21,9 @@ function area(name) {
       const state = globalThis.__pageCanStorageTestState[name];
       for (const key of Array.isArray(keys) ? keys : [keys]) delete state[key];
     },
+    async clear() {
+      globalThis.__pageCanStorageTestState[name] = {};
+    },
   };
 }
 
