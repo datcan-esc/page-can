@@ -2,6 +2,8 @@
   export interface SegmentedOption {
     value: string;
     label: string;
+    disabled?: boolean;
+    swatch?: string;
   }
 </script>
 
@@ -21,8 +23,12 @@
       variant="ghost"
       size="sm"
       class={value === option.value ? 'segmented-toggle__option active' : 'segmented-toggle__option'}
+      disabled={option.disabled ?? false}
       aria-pressed={value === option.value}
       onclick={() => onChange(option.value)}
-    >{option.label}</Button>
+    >
+      {#if option.swatch}<span class="segmented-toggle__swatch" style:background={option.swatch} aria-hidden="true"></span>{/if}
+      {option.label}
+    </Button>
   {/each}
 </div>
