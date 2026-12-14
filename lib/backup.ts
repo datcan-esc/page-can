@@ -88,6 +88,16 @@ export function parseBackup(text: string): BackupFile {
   return value;
 }
 
+async function replaceArea(
+  area: Pick<typeof browser.storage.local, "get" | "set" | "remove">,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const current = await area.get(null);
+  await area.set(values);
+  const stale = Object.keys(current).filter((key) => !Object.hasOwn(values, key));
+  if (stale.length) await area.remove(stale);
+}
+
 export async function restoreBackup(file: BackupFile): Promise<void> {
   validateBackup(file);
   let wallpaper: Blob | undefined;
@@ -97,10 +107,10 @@ export async function restoreBackup(file: BackupFile): Promise<void> {
     wallpaper = new Blob([bytes], { type: match[1] });
   }
 
-  await browser.storage.sync.clear();
-  await browser.storage.sync.set(file.sync);
-  await browser.storage.local.clear();
-  await browser.storage.local.set(file.local);
+  // Write first, then drop keys the backup doesn't have, so a failed write
+  // (e.g. quota) never leaves the user with empty storage.
+  await replaceArea(browser.storage.sync, file.sync);
+  await replaceArea(browser.storage.local, file.local);
   if (wallpaper) {
     await saveWallpaper(wallpaper);
   } else {
