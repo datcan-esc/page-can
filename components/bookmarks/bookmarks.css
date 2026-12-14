@@ -139,3 +139,28 @@
   width: 100%;
   margin-top: 14px;
 }
+
+.bookmark-delete-details {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+  background: var(--surface-soft);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+}
+
+.bookmark-delete-details strong {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.bookmark-delete-details span,
+.bookmark-delete-description {
+  color: var(--muted);
+  font-size: var(--type-sm);
+}
+
+.bookmark-delete-description {
+  margin: 0;
+}

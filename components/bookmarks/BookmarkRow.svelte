@@ -5,11 +5,14 @@
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import ListItem from '../ui/ListItem.svelte';
+  import BookmarkDeleteDialog from './BookmarkDeleteDialog.svelte';
   import './bookmarks.css';
 
   export let bookmark: BookmarkItem;
   export let onRemove: (bookmark: BookmarkItem) => void;
+  export let onRequestRemove: ((bookmark: BookmarkItem) => void) | undefined = undefined;
   export let divider = false;
+  let confirming = false;
 </script>
 
 <ListItem class="bookmark-row" {divider}>
@@ -29,9 +32,13 @@
       variant="ghost"
       label={`${bookmark.title} yer imini sil`}
       class="bookmark-remove"
-      onclick={() => onRemove(bookmark)}
+      onclick={() => { if (onRequestRemove) onRequestRemove(bookmark); else confirming = true; }}
     >
       <Icon name="close" size={14} />
     </IconButton>
   </svelte:fragment>
 </ListItem>
+
+{#if confirming}
+  <BookmarkDeleteDialog {bookmark} {onRemove} onClose={() => (confirming = false)} />
+{/if}

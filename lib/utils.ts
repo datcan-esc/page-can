@@ -1,4 +1,47 @@
 import { browser } from 'wxt/browser';
+import { FOLDER_APP_LIMIT } from './display-limits';
+import type { Favorite, FavoriteFolder, FolderApp } from './types';
+
+/** Only complete web addresses produce a preview or a suggested name. */
+export function favoriteSiteDetails(value: string): { url: string; name: string } | null {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (/^[a-z][a-z\d+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)
+    && !/^[^/:]+:\d+(?:\/|$)/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(normalizeUrl(trimmed));
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname;
+    if (host !== 'localhost' && !host.startsWith('[')
+      && (!host.includes('.') || host.split('.').some((part) => !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(part)))) return null;
+    return { url: parsed.toString(), name: hostname(parsed.toString()).slice(0, 32) };
+  } catch {
+    return null;
+  }
+}
+
+/** Build one atomic favorites update; never delete sites before their folder is saved. */
+export function moveSitesIntoFavoriteFolder(
+  favorites: Favorite[],
+  folder: FavoriteFolder,
+  siteIds: string[],
+): Favorite[] {
+  const selected = new Set(siteIds);
+  const sites = favorites.filter((item) => selected.has(item.id));
+  if (sites.length !== selected.size || sites.some((item) => item.kind !== 'site' || item.id === folder.id)) {
+    throw new Error('Seçilen siteler değişti. Lütfen yeniden seçin.');
+  }
+  const movedApps: FolderApp[] = sites.flatMap((item) => item.kind === 'site'
+    ? [{ id: item.id, name: item.name, url: item.url, createdAt: item.createdAt }]
+    : []);
+  const apps = [...folder.apps.filter((app) => !selected.has(app.id)), ...movedApps];
+  if (apps.length > FOLDER_APP_LIMIT) throw new Error(`En fazla ${FOLDER_APP_LIMIT} site seçebilirsiniz.`);
+  const nextFolder = { ...folder, apps };
+  const remaining = favorites.filter((item) => !selected.has(item.id));
+  return remaining.some((item) => item.id === folder.id)
+    ? remaining.map((item) => item.id === folder.id ? nextFolder : item)
+    : [...remaining, nextFolder];
+}
 
 export function createId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;

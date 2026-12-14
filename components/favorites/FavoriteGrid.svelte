@@ -1,7 +1,11 @@
 <script lang="ts">
   import { FAVORITE_CARD_LIMIT } from '../../lib/display-limits';
   import type { Favorite, FavoriteFolder } from '../../lib/types';
+  import { createId } from '../../lib/utils';
+  import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import Popover from '../ui/Popover.svelte';
   import AppTile from './AppTile.svelte';
   import './favorites.css';
 
@@ -18,6 +22,16 @@
   let draggedId = '';
   let dropTargetId = '';
   let activationDisabled = false;
+  let addMenuOpen = false;
+  let addAnchor: HTMLDivElement;
+
+  function addFavorite(kind: Favorite['kind']) {
+    addMenuOpen = false;
+    // Restore a durable trigger before the dialog captures its return focus.
+    addAnchor.querySelector('button')?.focus();
+    if (kind === 'site') onAdd();
+    else onEdit({ kind: 'folder', id: createId('favorite-folder'), name: '', shortcut: '', apps: [], createdAt: Date.now() });
+  }
 
   $: visibleFavorites = favorites.slice(0, FAVORITE_CARD_LIMIT);
 
@@ -97,13 +111,28 @@
       />
     {/each}
 
-    <AppTile
-      variant="add"
-      name="Ekle"
-      ariaLabel="Favori ekle"
-      showName={showNames}
-      disabled={favorites.length >= FAVORITE_CARD_LIMIT}
-      onActivate={onAdd}
-    />
+    <div bind:this={addAnchor} class="favorite-add-anchor">
+      <AppTile
+        variant="add"
+        name="Ekle"
+        ariaLabel="Favori ekle"
+        showName={showNames}
+        hasPopup
+        expanded={addMenuOpen}
+        disabled={favorites.length >= FAVORITE_CARD_LIMIT}
+        onActivate={() => { menuId = ''; addMenuOpen = !addMenuOpen; }}
+      />
+    </div>
   </div>
 </Card>
+
+<Popover open={addMenuOpen} anchor={addAnchor} label="Favori ekle" class="favorite-add-menu" onClose={() => (addMenuOpen = false)}>
+  <Button variant="ghost" role="menuitem" class="favorite-add-option" onclick={() => addFavorite('site')}>
+    <span class="favorite-add-option__icon"><Icon name="globe" size={20} /></span>
+    <span><strong>Site ekle</strong><small>Bir web sitesini kısayol olarak ekle</small></span>
+  </Button>
+  <Button variant="ghost" role="menuitem" class="favorite-add-option" onclick={() => addFavorite('folder')}>
+    <span class="favorite-add-option__icon"><Icon name="grid" size={20} /></span>
+    <span><strong>Uygulama klasörü</strong><small>Birden fazla siteyi tek kutuda topla</small></span>
+  </Button>
+</Popover>

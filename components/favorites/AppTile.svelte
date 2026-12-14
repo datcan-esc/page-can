@@ -23,6 +23,8 @@
   export let showShortcutHint = false;
   export let showName = true;
   export let disabled = false;
+  export let hasPopup = false;
+  export let expanded = false;
   export let menuEnabled = false;
   export let menuOpen = false;
   export let focusOnOpen = false;
@@ -224,6 +226,8 @@
       class="app-tile app-tile--{variant}"
       onclick={activate}
       {disabled}
+      aria-haspopup={hasPopup ? 'menu' : undefined}
+      aria-expanded={hasPopup ? expanded : undefined}
       aria-label={ariaLabel || accessibleName}
       title={title || (disabled ? 'Favori sınırına ulaştın' : undefined)}
       data-drawer-focus={focusOnOpen ? '' : undefined}
