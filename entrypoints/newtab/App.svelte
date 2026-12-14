@@ -14,6 +14,7 @@
   import NotesCard from '../../components/notes/NotesCard.svelte';
   import { notesState } from '../../components/notes/notes-state.svelte';
   import CommandPalette from '../../components/palette/CommandPalette.svelte';
+  import ShortcutsHelp from '../../components/help/ShortcutsHelp.svelte';
   import type { PaletteItem } from '../../lib/command-palette';
   import { noteTitle, notePreview } from '../../lib/notes-store';
   import NotesDialog from '../../components/notes/NotesDialog.svelte';
@@ -99,7 +100,8 @@
     | 'todos'
     | 'pomodoro'
     | 'media'
-    | 'stats';
+    | 'stats'
+    | 'help';
 
   let settings = initialSettings;
   let favorites: Favorite[] = [];
@@ -554,6 +556,7 @@
       { id: 'a-bookmarks', group: 'Eylemler', icon: 'bookmark', title: 'Yer imleri', keywords: 'bookmark', run: () => void openBookmarksDialog() },
       { id: 'a-stats', group: 'Eylemler', icon: 'chart', title: 'İstatistikler', keywords: 'odak süre grafik', run: () => void openStatsDialog() },
       { id: 'a-favorite', group: 'Eylemler', icon: 'plus', title: 'Favori ekle', keywords: 'site kısayol', run: () => openFavoriteDialog() },
+      { id: 'a-help', group: 'Eylemler', icon: 'keyboard', title: 'Klavye kısayolları', keywords: 'yardım kısayol rehber help', shortcut: '?', run: () => (activeDialog = 'help') },
       { id: 'a-settings', group: 'Eylemler', icon: 'sliders', title: 'Ayarlar', keywords: 'tema arka plan kısayol yedek', run: () => (activeDialog = 'settings') },
     ];
 
@@ -634,6 +637,12 @@
       } else {
         window.location.assign(favorite.url);
       }
+      return;
+    }
+
+    if (event.key === '?' && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      activeDialog = 'help';
       return;
     }
 
@@ -870,6 +879,9 @@
           onOpenSettings={() => { focusPanelOpen = false; activeDialog = 'pomodoro'; }}
           onOpenStats={() => void openStatsDialog()}
         />
+        <IconButton label="Klavye kısayolları (?)" class="settings-button" onclick={() => (activeDialog = 'help')}>
+          <Icon name="keyboard" size={17} />
+        </IconButton>
         <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => (activeDialog = 'settings')}>
           <Icon name="sliders" size={17} />
         </IconButton>
@@ -1058,6 +1070,15 @@
     ].filter(Boolean)}
     onClose={() => (activeDialog = null)}
     onSave={updateMediaPreferences}
+  />
+{/if}
+
+{#if activeDialog === 'help'}
+  <ShortcutsHelp
+    {settings}
+    {favorites}
+    notesKey={favorites.some((item) => item.shortcut === NOTES_FOCUS_KEY) ? '' : NOTES_FOCUS_KEY}
+    onClose={() => (activeDialog = null)}
   />
 {/if}
 
