@@ -14,11 +14,10 @@
   import NotesCard from '../../components/notes/NotesCard.svelte';
   import { notesState } from '../../components/notes/notes-state.svelte';
   import CommandPalette from '../../components/palette/CommandPalette.svelte';
-  import ShortcutsHelp from '../../components/help/ShortcutsHelp.svelte';
   import type { PaletteItem } from '../../lib/command-palette';
   import { noteTitle, notePreview } from '../../lib/notes-store';
   import NotesDialog from '../../components/notes/NotesDialog.svelte';
-  import SettingsDialog from '../../components/settings/SettingsDialog.svelte';
+  import SettingsDialog, { type SettingsSection } from '../../components/settings/SettingsDialog.svelte';
   import ClockCard from '../../components/shell/ClockCard.svelte';
   import StatsDetailDialog from '../../components/stats/StatsDetailDialog.svelte';
   import TodoCard from '../../components/todos/TodoCard.svelte';
@@ -100,8 +99,7 @@
     | 'todos'
     | 'pomodoro'
     | 'media'
-    | 'stats'
-    | 'help';
+    | 'stats';
 
   let settings = initialSettings;
   let favorites: Favorite[] = [];
@@ -166,9 +164,15 @@
   $: favoriteShortcuts = favorites.flatMap((favorite) =>
     favorite.shortcut ? [favorite.shortcut] : []);
   $: showShortcutHints = shortcutHintKeyHeld && !activeDialog && !paletteOpen;
+  $: notesFocusKey = favorites.some((item) => item.shortcut === settings.shortcuts.notesFocus)
+    ? ''
+    : settings.shortcuts.notesFocus;
   $: globalActionShortcuts = [
     settings.shortcuts.revealKey,
     settings.shortcuts.todoFocus,
+    settings.shortcuts.notesFocus,
+    settings.shortcuts.palette,
+    settings.shortcuts.help,
     ...TODO_FILTER_SHORTCUTS,
   ].filter(Boolean);
 
@@ -479,6 +483,14 @@
     if (monthlyStatsLoaded) monthlyStats = statsInRange(stats, localMonthRange());
   }
 
+  let settingsSection: SettingsSection = 'appearance';
+
+  function openSettings(section: SettingsSection) {
+    settingsSection = section;
+    focusPanelOpen = false;
+    activeDialog = 'settings';
+  }
+
   function openNotes(target: string) {
     notesTarget = target;
     focusPanelOpen = false;
@@ -487,8 +499,6 @@
 
   // ---------- command palette ----------
 
-  /** Single-key shortcut for the quick note field, unless a favorite already uses it. */
-  const NOTES_FOCUS_KEY = 'N';
 
   function openPalette() {
     focusPanelOpen = false;
@@ -548,7 +558,7 @@
     const actions: PaletteItem[] = [
       { id: 'a-todo', group: 'Eylemler', icon: 'list', title: 'Yeni görev', keywords: 'todo yapılacak ekle', shortcut: settings.shortcuts.todoFocus, run: () => (todoFocusRequest += 1) },
       { id: 'a-note', group: 'Eylemler', icon: 'edit', title: 'Yeni not', keywords: 'not yaz', run: () => openNotes('new') },
-      { id: 'a-quick-note', group: 'Eylemler', icon: 'file-plus', title: 'Hızlı not', keywords: 'not', shortcut: favoriteList.some((item) => item.shortcut === NOTES_FOCUS_KEY) ? '' : NOTES_FOCUS_KEY, run: () => (notesFocusRequest += 1) },
+      { id: 'a-quick-note', group: 'Eylemler', icon: 'file-plus', title: 'Hızlı not', keywords: 'not', shortcut: notesFocusKey, run: () => (notesFocusRequest += 1) },
       { id: 'a-timer', group: 'Eylemler', icon: running ? 'pause' : 'play', title: running ? 'Odak sayacını duraklat' : 'Odak sayacını başlat', keywords: 'pomodoro zamanlayıcı timer focus', shortcut: settings.pomodoro.shortcut, run: () => void toggleFocusTimer() },
       { id: 'a-focus-panel', group: 'Eylemler', icon: 'timer', title: 'Odak panelini aç', keywords: 'pomodoro sayaç', run: () => (focusPanelOpen = true) },
       { id: 'a-notes', group: 'Eylemler', icon: 'file', title: 'Notları aç', keywords: 'not defteri', run: () => openNotes('') },
@@ -556,8 +566,8 @@
       { id: 'a-bookmarks', group: 'Eylemler', icon: 'bookmark', title: 'Yer imleri', keywords: 'bookmark', run: () => void openBookmarksDialog() },
       { id: 'a-stats', group: 'Eylemler', icon: 'chart', title: 'İstatistikler', keywords: 'odak süre grafik', run: () => void openStatsDialog() },
       { id: 'a-favorite', group: 'Eylemler', icon: 'plus', title: 'Favori ekle', keywords: 'site kısayol', run: () => openFavoriteDialog() },
-      { id: 'a-help', group: 'Eylemler', icon: 'keyboard', title: 'Klavye kısayolları', keywords: 'yardım kısayol rehber help', shortcut: '?', run: () => (activeDialog = 'help') },
-      { id: 'a-settings', group: 'Eylemler', icon: 'sliders', title: 'Ayarlar', keywords: 'tema arka plan kısayol yedek', run: () => (activeDialog = 'settings') },
+      { id: 'a-help', group: 'Eylemler', icon: 'keyboard', title: 'Klavye kısayolları', keywords: 'yardım kısayol rehber help', shortcut: settings.shortcuts.help, run: () => openSettings('shortcuts') },
+      { id: 'a-settings', group: 'Eylemler', icon: 'sliders', title: 'Ayarlar', keywords: 'tema arka plan kısayol yedek', run: () => openSettings('appearance') },
     ];
 
     const favoriteItems = favoriteList.flatMap((favorite): PaletteItem[] => favorite.kind === 'folder'
@@ -621,13 +631,6 @@
       return;
     }
 
-    // Compare the produced character: '/' is Shift+7 on Turkish layouts.
-    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      openPalette();
-      return;
-    }
-
     const favorite = favorites.find((item) =>
       Boolean(item.shortcut) && item.shortcut === pressed);
     if (favorite) {
@@ -640,13 +643,13 @@
       return;
     }
 
-    if (event.key === '?' && !event.ctrlKey && !event.metaKey) {
+    if (pressed === settings.shortcuts.help) {
       event.preventDefault();
-      activeDialog = 'help';
+      openSettings('shortcuts');
       return;
     }
 
-    if (pressed === NOTES_FOCUS_KEY) {
+    if (notesFocusKey && pressed === notesFocusKey) {
       event.preventDefault();
       notesFocusRequest += 1;
     }
@@ -691,9 +694,12 @@
 
   function handleGlobalKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
+    // The palette shortcut also works while typing, as long as it uses a modifier.
+    const paletteShortcut = settings.shortcuts.palette;
+    const typing = Boolean((event.target as HTMLElement | null)?.closest('input, textarea, select, [role="textbox"]'));
     if (
-      (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
-      && event.key.toLocaleLowerCase('en-US') === 'k' && loaded
+      loaded && paletteShortcut && eventShortcut(event) === paletteShortcut
+      && (!typing || /(Ctrl|Meta|Alt)\+/.test(paletteShortcut))
     ) {
       event.preventDefault();
       if (paletteOpen) closePalette();
@@ -879,10 +885,7 @@
           onOpenSettings={() => { focusPanelOpen = false; activeDialog = 'pomodoro'; }}
           onOpenStats={() => void openStatsDialog()}
         />
-        <IconButton label="Klavye kısayolları (?)" class="settings-button" onclick={() => (activeDialog = 'help')}>
-          <Icon name="keyboard" size={17} />
-        </IconButton>
-        <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => (activeDialog = 'settings')}>
+        <IconButton label="Ayarları aç" title="Ayarlar" class="settings-button" onclick={() => openSettings('appearance')}>
           <Icon name="sliders" size={17} />
         </IconButton>
       </div>
@@ -933,7 +936,7 @@
           onOpenSettings={() => (activeDialog = 'media')}
         />
         <NotesCard
-          shortcut={favorites.some((item) => item.shortcut === NOTES_FOCUS_KEY) ? '' : NOTES_FOCUS_KEY}
+          shortcut={notesFocusKey}
           {showShortcutHints}
           focusRequest={notesFocusRequest}
           onOpen={openNotes}
@@ -987,6 +990,7 @@
 
 {#if activeDialog === 'settings'}
   <SettingsDialog
+    initialSection={settingsSection}
     {settings}
     {hasWallpaper}
     wallpaperPreviewUrl={wallpaperUrl}
@@ -1070,15 +1074,6 @@
     ].filter(Boolean)}
     onClose={() => (activeDialog = null)}
     onSave={updateMediaPreferences}
-  />
-{/if}
-
-{#if activeDialog === 'help'}
-  <ShortcutsHelp
-    {settings}
-    {favorites}
-    notesKey={favorites.some((item) => item.shortcut === NOTES_FOCUS_KEY) ? '' : NOTES_FOCUS_KEY}
-    onClose={() => (activeDialog = null)}
   />
 {/if}
 

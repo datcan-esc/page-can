@@ -1,5 +1,7 @@
 import type { AppSettings, PomodoroState } from './types';
 
+const IS_MAC = /mac/i.test(globalThis.navigator?.platform ?? '');
+
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: {
     mode: 'dark',
@@ -29,6 +31,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shortcuts: {
     revealKey: 'Shift',
     todoFocus: 'T',
+    notesFocus: 'N',
+    palette: IS_MAC ? 'Meta+K' : 'Ctrl+K',
+    help: 'Shift+?',
   },
 };
 

@@ -1,3 +1,7 @@
+<script context="module" lang="ts">
+  export type SettingsSection = 'appearance' | 'wallpaper' | 'shortcuts' | 'backup';
+</script>
+
 <script lang="ts">
   import { createBackup, parseBackup, restoreBackup } from '../../lib/backup';
   import { DEFAULT_SETTINGS } from '../../lib/defaults';
@@ -18,8 +22,8 @@
   import '../ui/form.css';
   import './settings.css';
 
-  type SettingsSection = 'appearance' | 'wallpaper' | 'shortcuts' | 'backup';
 
+  export let initialSection: SettingsSection = 'appearance';
   export let settings: AppSettings;
   export let hasWallpaper: boolean;
   export let wallpaperPreviewUrl = '';
@@ -31,7 +35,7 @@
   export let onAnalyzeWallpaper: () => Promise<WallpaperAnalysis | null>;
   export let onRemoveWallpaper: () => Promise<void>;
 
-  let activeSection: SettingsSection = 'appearance';
+  let activeSection: SettingsSection = initialSection;
   let themeDraft: ThemePreferences = structuredClone(settings.theme);
   let shortcutDraft: ShortcutPreferences = structuredClone(settings.shortcuts);
   let processingWallpaper = false;

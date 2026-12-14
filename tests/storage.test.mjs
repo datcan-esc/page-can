@@ -128,16 +128,24 @@ test('storage sınırları ve todo migration', async (t) => {
       assert.equal(settings.pomodoro.idleMinutes, 15);
       assert.equal(settings.pomodoro.checkInMinutes, 60);
       assert.equal(settings.media.shortcut, '');
-      assert.deepEqual(settings.shortcuts, { revealKey: 'Shift', todoFocus: 'T' });
+      assert.equal(settings.shortcuts.revealKey, 'Shift');
+      assert.equal(settings.shortcuts.todoFocus, 'T');
+      assert.equal(settings.shortcuts.notesFocus, 'N');
+      assert.equal(settings.shortcuts.help, 'Shift+?');
+      assert.match(settings.shortcuts.palette, /^(Meta|Ctrl)\+K$/);
 
       assert.equal(harness.storage.normalizeSettings({
         shortcuts: { todoFocus: '' },
       }).shortcuts.todoFocus, '');
 
       const shortcuts = harness.storage.normalizeSettings({
-        shortcuts: { revealKey: 'Alt', todoFocus: 'Ctrl+T' },
+        shortcuts: { revealKey: 'Alt', todoFocus: 'Ctrl+T', notesFocus: '', palette: 'Alt+P', help: 42 },
       });
-      assert.deepEqual(shortcuts.shortcuts, { revealKey: 'Alt', todoFocus: 'Ctrl+T' });
+      assert.equal(shortcuts.shortcuts.revealKey, 'Alt');
+      assert.equal(shortcuts.shortcuts.todoFocus, 'Ctrl+T');
+      assert.equal(shortcuts.shortcuts.notesFocus, '');
+      assert.equal(shortcuts.shortcuts.palette, 'Alt+P');
+      assert.equal(shortcuts.shortcuts.help, 'Shift+?');
     } finally {
       await harness.close();
     }
