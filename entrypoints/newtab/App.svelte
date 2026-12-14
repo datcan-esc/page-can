@@ -75,6 +75,7 @@
     localMonthRange,
     localWeekRange,
     moveItemById,
+    moveSitesIntoFavoriteFolder,
     singleKeyFromEvent,
   } from '../../lib/utils';
   import {
@@ -237,6 +238,11 @@
       ? favorites.map((item) => item.id === favorite.id ? favorite : item)
       : [...favorites, favorite];
     await updateFavorites(next);
+  }
+
+  /** New folder built from existing top-level sites: one write, so nothing is lost midway. */
+  async function saveFolderWithSites(folder: FavoriteFolder, siteIds: string[]) {
+    await updateFavorites(moveSitesIntoFavoriteFolder(favorites, folder, siteIds));
   }
 
   async function deleteFavorite(favorite: Favorite) {
@@ -1019,6 +1025,7 @@
     ].filter(Boolean)}
     onClose={() => (activeDialog = null)}
     onSave={saveFavorite}
+    onSaveFolder={saveFolderWithSites}
   />
 {/if}
 
