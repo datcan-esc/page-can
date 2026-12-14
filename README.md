@@ -84,6 +84,8 @@ Ardından Chromium tabanlı tarayıcıda:
 
 WXT açıkken yapılan değişiklikler development paketine aktarılır. Manifest veya izin değişikliklerinden sonra uzantılar ekranındaki yenile düğmesini kullanın. Uzantı ilk kez yüklendiyse ya da yeniden yüklendiyse, önceden açık YouTube / YouTube Music sekmelerini de bir kez yenileyin; Chromium bildirime dayalı içerik betiklerini mevcut sayfaya geriye dönük olarak eklemez.
 
+`wxt.config.ts` içindeki manifest `key` alanı, proje klasörü taşınsa da paketlenmemiş uzantının kimliğini sabit tutar. Bu RSA 2048 açık anahtarını değiştirmeyin. Eşleşen özel anahtar repo kökündeki `extension-key.pem` dosyasında yerel olarak saklanır ve `.gitignore` ile Git dışında tutulur; geliştirme ve build için özel anahtar gerekmez. Daha önce anahtarsız yüklenen uzantı farklı bir kimlik kullanabilir; yeni anahtarlı sürüme geçmeden önce eski sürümdeki verilerinizi yedekleyin.
+
 ## Production build
 
 ```bash
@@ -123,6 +125,8 @@ npm run zip
 Wallpaper cihazdan dışarı gönderilmez. Seçilen fotoğraf en fazla 3840×2160 sınırına küçültülür, WebP olarak sıkıştırılır ve yerel IndexedDB içinde saklanır.
 
 Notlar `chrome.storage.local` içinde tutulur; bu yüzden tarayıcı her açılışta klasör izni istemez ve dosya adı çakışması olmaz. Notun kimliği `id`'dir, başlık ilk dolu satırdan türetilir. Düzenlemeler 400 ms sonra kaydedilir, sekme gizlenirken veya kapanırken bekleyen kayıt hemen yazılır; diğer açık yeni sekmeler değişikliği `storage.onChanged` ile anında görür. “Klasöre dışa aktar” seçilen klasörün içine tarihli yeni bir alt klasör açar ve her notu `.md` dosyası olarak yazar; mevcut dosyaların üzerine yazmaz.
+
+Ayarlar → **Yedekleme** bölümünden `page-can-yedek-YYYY-MM-DD.json` dosyası indirilebilir ve geri yüklenebilir. Yedek, `chrome.storage.sync` ve `chrome.storage.local` içindeki tüm anahtarları (notlar dahil) ve varsa IndexedDB duvar kâğıdını base64 veri URL'si olarak içerir. Geri yükleme dosyayı doğrular, onay ister, önce yedekteki verileri yazar, sonra yedekte olmayan anahtarları siler (yazma başarısız olursa mevcut veri silinmez), ardından sayfayı yeniler. Tarayıcı yer imleri yedeğe dahil değildir.
 
 Yeni sekme açılışında yalnızca son beş yer imi, aktif görevler ve haftalık istatistik görünümü hazırlanır. Tüm yer imleri, tamamlanan görevler ve aylık istatistikler ilgili detay ekranı açıldığında yüklenir. Eski tek-listeli todo verisi ilk açılışta aktif ve tamamlanan listelere otomatik taşınır.
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createBackup, parseBackup, restoreBackup } from '../../lib/backup';
   import { DEFAULT_SETTINGS } from '../../lib/defaults';
   import { applyTheme } from '../../lib/theme';
   import type {
@@ -7,6 +8,7 @@
     ThemeMode,
     ThemePreferences,
   } from '../../lib/types';
+  import { localDateKey } from '../../lib/utils';
   import type { WallpaperAnalysis } from '../../lib/wallpaper';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
@@ -16,7 +18,7 @@
   import '../ui/form.css';
   import './settings.css';
 
-  type SettingsSection = 'appearance' | 'wallpaper' | 'shortcuts';
+  type SettingsSection = 'appearance' | 'wallpaper' | 'shortcuts' | 'backup';
 
   export let settings: AppSettings;
   export let hasWallpaper: boolean;
@@ -37,6 +39,9 @@
   let wallpaperError = '';
   let saveError = '';
   let wallpaperInput: HTMLInputElement;
+  let processingBackup = false;
+  let backupError = '';
+  let backupInput: HTMLInputElement;
 
   const sections: Array<{
     id: SettingsSection;
@@ -46,6 +51,7 @@
     { id: 'appearance', label: 'Görünüm', icon: 'sliders' },
     { id: 'wallpaper', label: 'Arka plan', icon: 'image' },
     { id: 'shortcuts', label: 'Kısayollar', icon: 'keyboard' },
+    { id: 'backup', label: 'Yedekleme', icon: 'drive' },
   ];
   const themeOptions = [
     { value: 'light', label: 'Açık' },
@@ -186,11 +192,13 @@
   }
 
   function cancel() {
+    if (processingBackup) return;
     applyTheme(settings.theme);
     onClose();
   }
 
   async function persist() {
+    if (processingBackup) return;
     saveError = validateShortcuts();
     if (saveError) {
       activeSection = 'shortcuts';
@@ -211,15 +219,59 @@
       saving = false;
     }
   }
+
+  async function downloadBackup() {
+    backupError = '';
+    processingBackup = true;
+    try {
+      const backup = await createBackup();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      try {
+        anchor.href = url;
+        anchor.download = `page-can-yedek-${localDateKey(new Date())}.json`;
+        document.body.append(anchor);
+        anchor.click();
+      } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (error) {
+      backupError = error instanceof Error ? error.message : 'Yedek oluşturulamadı.';
+    } finally {
+      processingBackup = false;
+    }
+  }
+
+  async function handleBackup(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    backupError = '';
+    processingBackup = true;
+    try {
+      const backup = parseBackup(await file.text());
+      if (!confirm('Mevcut ayarlar, uygulama verileri ve duvar kâğıdı bu yedekle değiştirilecek. Devam etmek istiyor musunuz?')) return;
+      await restoreBackup(backup);
+      location.reload();
+    } catch (error) {
+      backupError = error instanceof Error ? error.message : 'Yedek geri yüklenemedi.';
+    } finally {
+      processingBackup = false;
+      input.value = '';
+    }
+  }
 </script>
 
 <Dialog
   title="Ayarlar"
-  subtitle="Görünüm, arka plan ve kısayollar"
+  subtitle="Görünüm, arka plan, kısayollar ve yedekleme"
   onClose={cancel}
   onCancel={cancel}
   onConfirm={() => void persist()}
   confirmLabel="Kaydet"
+  confirmDisabled={processingBackup}
   {saving}
   wide
 >
@@ -232,6 +284,7 @@
           class:active={activeSection === section.id}
           aria-current={activeSection === section.id ? 'page' : undefined}
           onclick={() => selectSection(section.id)}
+          disabled={processingBackup}
         >
           <span class="settings-nav__icon"><Icon name={section.icon} size={17} /></span>
           <span class="settings-nav__label">{section.label}</span>
@@ -327,7 +380,7 @@
             <label class="field-group wallpaper-position-field"><span><b>Konum</b><small>Görsel ekranı doldururken korunacak alanı belirler.</small></span><select bind:value={themeDraft.wallpaperPosition}><option value="50% 50%">Orta</option><option value="50% 0%">Üst</option><option value="50% 100%">Alt</option><option value="0% 50%">Sol</option><option value="100% 50%">Sağ</option></select></label>
           </div>
         </section>
-      {:else}
+      {:else if activeSection === 'shortcuts'}
         <section class="settings-section settings-section--shortcuts" aria-labelledby="shortcut-settings-title">
           <div class="setting-heading">
             <h3 id="shortcut-settings-title">Klavye kısayolları</h3>
@@ -355,6 +408,36 @@
             <p>Favori ve klasör kısayolları üç nokta menüsünden; Pomodoro ve oynatıcı kısayolları kendi kart ayarlarından değiştirilebilir.</p>
           </div>
         </section>
+      {:else}
+        <section class="settings-section" aria-labelledby="backup-settings-title">
+          <div class="setting-heading">
+            <h3 id="backup-settings-title">Yedekleme</h3>
+            <p>Kaydedilmiş ayarlarınızı, uygulama verilerinizi ve duvar kâğıdınızı JSON dosyası olarak indirin veya geri yükleyin.</p>
+          </div>
+
+          <div class="backup-actions">
+            <Button variant="outlined" onclick={downloadBackup} disabled={processingBackup || processingWallpaper || saving}>
+              Yedeği indir
+            </Button>
+            <Button variant="outlined" onclick={() => backupInput?.click()} disabled={processingBackup || processingWallpaper || saving}>
+              Yedekten geri yükle
+            </Button>
+          </div>
+          <input
+            bind:this={backupInput}
+            type="file"
+            hidden
+            accept=".json,application/json"
+            onchange={handleBackup}
+            disabled={processingBackup || processingWallpaper || saving}
+          />
+          {#if backupError}<p class="form-error settings-inline-error" role="alert">{backupError}</p>{/if}
+
+          <div class="settings-note">
+            <Icon name="drive" size={16} />
+            <p>Yerel not dosyaları, not klasörü bağlantısı, kurtarma taslağı ve tarayıcı yer imleri yedeğe dahil değildir. Geri yükleme mevcut uygulama verilerini değiştirir ve sayfayı yeniler.</p>
+          </div>
+        </section>
       {/if}
     </div>
   </div>
@@ -362,6 +445,8 @@
   {#if saveError}<p class="form-error settings-save-error">{saveError}</p>{/if}
 
   <svelte:fragment slot="footer-leading">
-    <Button variant="ghost" onclick={resetDefaults}>Varsayılana dön</Button>
+    {#if activeSection !== 'backup'}
+      <Button variant="ghost" onclick={resetDefaults}>Varsayılana dön</Button>
+    {/if}
   </svelte:fragment>
 </Dialog>
