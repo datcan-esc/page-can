@@ -7,11 +7,13 @@
   import List from '../ui/List.svelte';
   import ListLimitNote from '../ui/ListLimitNote.svelte';
   import BookmarkRow from './BookmarkRow.svelte';
+  import BookmarkDeleteDialog from './BookmarkDeleteDialog.svelte';
   import './bookmarks.css';
 
   export let bookmarks: BookmarkItem[] = [];
   export let onShowAll: () => void;
   export let onRemove: (bookmark: BookmarkItem) => void;
+  let pendingRemoval: BookmarkItem | null = null;
 </script>
 
 <Card
@@ -29,7 +31,7 @@
 
   <List class="bookmark-list">
     {#each bookmarks as bookmark, index (bookmark.id)}
-      <BookmarkRow {bookmark} {onRemove} divider={index < bookmarks.length - 1} />
+      <BookmarkRow {bookmark} {onRemove} onRequestRemove={(item) => (pendingRemoval = item)} divider={index < bookmarks.length - 1} />
     {:else}
       <div class="bookmark-empty">
         <span class="bookmark-empty__icon"><Icon name="bookmark" size={21} /></span>
@@ -47,3 +49,7 @@
     {/if}
   </List>
 </Card>
+
+{#if pendingRemoval}
+  <BookmarkDeleteDialog bookmark={pendingRemoval} {onRemove} onClose={() => (pendingRemoval = null)} />
+{/if}

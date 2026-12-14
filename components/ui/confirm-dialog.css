@@ -1,0 +1,18 @@
+.confirm-dialog__content {
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--type-md);
+  line-height: 1.5;
+}
+
+.confirm-dialog__content:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+.confirm-dialog__error {
+  margin: var(--space-3) 0 0;
+  color: var(--danger);
+  font-size: var(--type-sm);
+}
