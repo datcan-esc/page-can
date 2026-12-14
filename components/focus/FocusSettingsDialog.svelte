@@ -2,7 +2,6 @@
   import type { PomodoroPreferences } from '../../lib/types';
   import Dialog from '../ui/Dialog.svelte';
   import Input from '../ui/Input.svelte';
-  import ShortcutField from '../ui/ShortcutField.svelte';
   import '../ui/form.css';
   import './focus.css';
 
@@ -62,7 +61,7 @@
 
 <Dialog
   title="Odak ayarları"
-  subtitle="Süre, güvenlik ve klavye kısayolu"
+  subtitle="Süre ve güvenlik"
   {onClose}
   onCancel={onClose}
   formId="focus-settings-form"
@@ -102,12 +101,6 @@
       description="Sayaç açık kalırsa hâlâ odakta olup olmadığınızı sorar. En az 15 dakika; 0 kapatır."
     />
 
-    <ShortcutField
-      value={draft.shortcut}
-      onChange={(value) => (draft.shortcut = value)}
-      label="Başlat / duraklat"
-      description="Tek harf, Space veya tuş kombinasyonuyla sayacı başlatır ve duraklatır."
-    />
     {#if error}<p class="form-error">{error}</p>{/if}
   </form>
 

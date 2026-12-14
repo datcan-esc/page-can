@@ -51,3 +51,15 @@
 .shortcut-field__remove {
   padding-inline: 10px;
 }
+
+.shortcut-field__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+}
+
+.shortcut-field__recorder[aria-invalid="true"] {
+  border-color: var(--danger);
+}
