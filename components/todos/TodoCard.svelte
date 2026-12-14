@@ -9,6 +9,8 @@
   import TodoComposer from './TodoComposer.svelte';
   import TodoFilters from './TodoFilters.svelte';
   import TodoRows from './TodoRows.svelte';
+  import TodoUndo from './TodoUndo.svelte';
+  import TodoKeyboardLegend from './TodoKeyboardLegend.svelte';
   import './todo-card.css';
   import './todo-filter-transition.css';
 
@@ -26,6 +28,8 @@
 
   let motionDuration = 170;
   let todoRows: TodoRows | undefined;
+  let composer: TodoComposer | undefined;
+  let undo: TodoUndo | undefined;
 
   onMount(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) motionDuration = 0;
@@ -71,6 +75,11 @@
     onShowAll(selectedTagId);
   }
 
+  function restoreTodo(todo: Todo) {
+    onChange([...todos.filter((item) => item.id !== todo.id), todo]);
+    void todoRows?.focusId(todo.id, true);
+  }
+
   function updateVisible(updated: Todo[], nextTags = tags) {
     const visibleIds = new Set(visible.map((todo) => todo.id));
     onChange([
@@ -86,6 +95,8 @@
   </svelte:fragment>
 
   <TodoComposer
+    bind:this={composer}
+    onNavigateTodos={() => focusTodoRows(1)}
     onAdd={addTodo}
     {tags}
     placeholder={selectedTag ? `#${selectedTag.name} için görev ekle` : 'Görev ekle · # ile etiketle'}
@@ -114,6 +125,8 @@
         focusRequest={rowFocusRequest}
         completionFeedbackDuration={240}
         onChange={updateVisible}
+        onDelete={(todo) => undo?.remember(todo)}
+        onFocusComposer={() => composer?.focus()}
         emptyText={selectedTagId ? 'Bu etikette açık görev yok.' : 'Bugün için açık görev yok.'}
         limitNote={activeTodos.length >= TODO_CARD_LIMIT
           ? `${TODO_CARD_LIMIT} açık görev gösteriliyor. Daha fazlası için`
@@ -122,4 +135,6 @@
       />
     </div>
   {/key}
+  <TodoKeyboardLegend visible={showShortcutHints} />
+  <TodoUndo bind:this={undo} scopeSelector=".todo-card" onRestore={restoreTodo} />
 </Card>

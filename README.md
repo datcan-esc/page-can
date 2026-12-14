@@ -135,6 +135,20 @@ Tek harf, Space, F1–F12 veya Alt, Ctrl, Shift ve Meta içeren bir kombinasyon 
 
 Todo etiket filtreleri, bir metin alanı odakta değilken macOS'te `Option (⌥) + Sol/Sağ ok`, diğer sistemlerde `Alt + Sol/Sağ ok` ile değiştirilebilir. Filtre şeridi klavye odağındayken doğrudan `Sol/Sağ ok`, `Home` ve `End` tuşları da kullanılabilir.
 
+Yapılacak girişine odaklanma kısayolu yeni kurulumlarda `t` tuşudur; mevcut atanmış veya kaldırılmış kısayollar korunur. Kartta ve detay penceresinde boş görev girişinde `Aşağı ok` ilk satıra geçer. Bir görev satırı odaktayken:
+
+| Tuş | İşlem |
+| --- | --- |
+| `j` / `Aşağı ok`, `k` / `Yukarı ok` | Sonraki / önceki görev |
+| `Home` / `End` | İlk / son görev |
+| `x` / `Space` | Tamamla veya yapılacaklara geri taşı |
+| `e` / `Enter` | Satır içinde düzenle; `Enter` kaydeder, `Escape` iptal eder ve odağı aynı satıra döndürür |
+| `#` | Metnin başında yeni etiket yazılacak konumda düzenlemeyi aç |
+| `Backspace` / `Delete` | Sil; odağı sonraki, son satırdaysa önceki göreve taşı |
+| `Escape` | Görev girişine dön |
+
+Silinen son görev, kartın veya detay penceresinin içindeki `Görev silindi · Geri al` bildirimiyle 6 saniye boyunca geri getirilebilir. Aynı alanda bir yazı alanı dışında odak varken `Cmd/Ctrl+Z` de geri alır. Liste boşalırsa odak görev girişine döner. Yazı alanlarında yerel metin geri alma davranışı korunur. Satır kısayolları yazarken, IME kompozisyonu sırasında veya değiştirici tuşlarla çalışmaz (`Cmd/Ctrl+Z` hariç). Kısayol ipucu modu açıkken listenin altında `j/k gez · x tamamla · e düzenle · ⌫ sil` gösterilir.
+
 Not defterinde `Ctrl/Cmd + N` yeni not oluşturur, `Ctrl/Cmd + S` bekleyen değişikliği hemen kaydeder. Not seçimi değiştiğinde ve pencere kapatıldığında da bekleyen kayıt güvenli biçimde tamamlanır.
 
 ## İzinler

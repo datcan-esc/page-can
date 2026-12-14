@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   shortcuts: {
     revealKey: 'Shift',
-    todoFocus: '',
+    todoFocus: 'T',
   },
 };
 

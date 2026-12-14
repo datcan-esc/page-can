@@ -132,7 +132,11 @@ test('storage sınırları ve todo migration', async (t) => {
       assert.equal(settings.pomodoro.idleMinutes, 15);
       assert.equal(settings.pomodoro.checkInMinutes, 60);
       assert.equal(settings.media.shortcut, '');
-      assert.deepEqual(settings.shortcuts, { revealKey: 'Shift', todoFocus: '' });
+      assert.deepEqual(settings.shortcuts, { revealKey: 'Shift', todoFocus: 'T' });
+
+      assert.equal(harness.storage.normalizeSettings({
+        shortcuts: { todoFocus: '' },
+      }).shortcuts.todoFocus, '');
 
       const shortcuts = harness.storage.normalizeSettings({
         shortcuts: { revealKey: 'Alt', todoFocus: 'Ctrl+T' },
