@@ -39,10 +39,10 @@
   padding: 1px 5px;
   color: var(--muted);
   font: inherit;
-  font-size: 10px;
+  font-size: var(--type-2xs);
   background: var(--surface-soft);
   border: 1px solid var(--separator);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 
 .notes-link {
@@ -55,7 +55,7 @@
   font-size: var(--type-body);
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -140,7 +140,7 @@
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -198,7 +198,7 @@
   font-size: var(--type-title);
   background: var(--surface-soft);
   border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   outline: none;
 }
 
@@ -220,7 +220,7 @@
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -301,7 +301,7 @@
   gap: 5px;
   padding: 3px 4px 3px 8px;
   color: var(--muted);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 
 .notes-editor__folder:hover { color: var(--text); background: var(--surface-hover); }
@@ -334,7 +334,7 @@
   padding: 8px 28px 28px;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--type-md);
   line-height: 1.65;
   background: transparent;
   border: 0;
@@ -399,7 +399,7 @@
   place-items: center;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -433,6 +433,6 @@
   margin: 0;
   padding: 0 4px 2px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--type-2xs);
   line-height: 1.4;
 }

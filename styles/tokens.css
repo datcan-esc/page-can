@@ -26,6 +26,9 @@
   --muted: #aaaab1;
   --primary: #5e5ce6;
   --primary-contrast: #ffffff;
+  --tint: #ffffff; /* Fixed light endpoint, independent of the user's accent. */
+  --shade: #000000; /* Dark endpoint for colour mixing, in both themes. */
+  --mask-opaque: #000000; /* Fully opaque alpha-mask stop, in both themes. */
   --secondary: #8e8e93;
   --danger: #ff6961;
   --page-bg: #0a0a0b;

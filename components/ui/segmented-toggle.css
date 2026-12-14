@@ -13,7 +13,7 @@
   padding: 0 11px;
   color: var(--muted);
   font-weight: var(--weight-body);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 
 .segmented-toggle .segmented-toggle__option.active {

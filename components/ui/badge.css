@@ -9,19 +9,19 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: color-mix(in srgb, var(--badge-color) 50%, white);
+  color: color-mix(in srgb, var(--badge-color) 50%, var(--tint));
   font-weight: var(--weight-title);
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .badge--sm {
   height: 20px;
   padding: 0 7px;
-  font-size: 10px;
+  font-size: var(--type-2xs);
 }
 
 .badge--md {
@@ -41,11 +41,11 @@
 }
 
 .badge--solid {
-  color: white;
+  color: var(--tint);
   background: var(--badge-color);
-  border-color: color-mix(in srgb, var(--badge-color) 82%, white 18%);
+  border-color: color-mix(in srgb, var(--badge-color) 82%, var(--tint) 18%);
 }
 
 :root[data-theme="light"] .badge:not(.badge--solid) {
-  color: color-mix(in srgb, var(--badge-color) 68%, black);
+  color: color-mix(in srgb, var(--badge-color) 68%, var(--shade));
 }

@@ -26,7 +26,7 @@
   text-align: left;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition:
     color var(--transition-fast),
@@ -145,7 +145,7 @@ input[type="color"] {
   overflow: hidden;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -155,7 +155,7 @@ input[type="color"]::-webkit-color-swatch-wrapper {
 
 input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 
 .color-input-wrap code {
@@ -204,7 +204,7 @@ input[type="color"]::-webkit-color-swatch {
   appearance: none;
   background: var(--surface-active);
   border: 1px solid var(--separator);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
@@ -265,7 +265,7 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
   background: var(--surface-active);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -295,7 +295,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 11px;
   background: var(--surface-soft);
   border: 1px solid var(--separator);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 
 .wallpaper-thumbnail {
@@ -307,7 +307,7 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--muted);
   background: var(--surface-active);
   border: 1px solid var(--separator);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
 }
 
 .wallpaper-thumbnail img {
