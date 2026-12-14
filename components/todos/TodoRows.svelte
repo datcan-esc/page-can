@@ -111,6 +111,12 @@
     if (editingId === todo.id) cancelEdit();
   }
 
+  const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  function formatTodoDate(timestamp: number): string {
+    return dateFormat.format(new Date(timestamp));
+  }
+
   function toggleExpanded(todo: Todo) {
     expandedId = expandedId === todo.id ? '' : todo.id;
   }
@@ -310,23 +316,38 @@
             title={open ? 'Daralt' : 'Tamamını göster'}
             onclick={() => toggleExpanded(todo)}
           >
-            <span
-              class:todo-title__content--untagged={!todoTags.length}
-              class="todo-title__content"
-            >
-              {#if todoTags.length}
-                <span class="todo-title__tags">
-                  {#each open ? todoTags : todoTags.slice(0, 2) as tag (tag.id)}
+            {#if open}
+              <!-- Expanded: full text first at full width, then tags and dates on their own line. -->
+              <span class="todo-detail">
+                <span class="todo-detail__text"><TodoHighlight text={todo.title} terms={searchTerms.text} /></span>
+                <span class="todo-detail__meta">
+                  {#each todoTags as tag (tag.id)}
                     <Badge color={tag.color}>#<TodoHighlight text={tag.name} terms={searchTerms.tags} /></Badge>
                   {/each}
-                  {#if !open && todoTags.length > 2}
-                    <Badge color="var(--muted)" variant="outline">+{todoTags.length - 2}</Badge>
-                  {/if}
+                  <span class="todo-detail__date">
+                    {formatTodoDate(todo.createdAt)} eklendi{#if todo.completed && todo.completedAt} · {formatTodoDate(todo.completedAt)} tamamlandı{/if}
+                  </span>
                 </span>
-              {/if}
-              <span class="todo-title__text" class:is-open={open}><TodoHighlight text={open ? todo.title : todo.title.split('\n')[0] ?? ''} terms={searchTerms.text} /></span>
-              {#if !open && todo.title.includes('\n')}<span class="todo-title__more" aria-label="Çok satırlı görev">…</span>{/if}
-            </span>
+              </span>
+            {:else}
+              <span
+                class:todo-title__content--untagged={!todoTags.length}
+                class="todo-title__content"
+              >
+                {#if todoTags.length}
+                  <span class="todo-title__tags">
+                    {#each todoTags.slice(0, 2) as tag (tag.id)}
+                      <Badge color={tag.color}>#<TodoHighlight text={tag.name} terms={searchTerms.tags} /></Badge>
+                    {/each}
+                    {#if todoTags.length > 2}
+                      <Badge color="var(--muted)" variant="outline">+{todoTags.length - 2}</Badge>
+                    {/if}
+                  </span>
+                {/if}
+                <span class="todo-title__text"><TodoHighlight text={todo.title.split('\n')[0] ?? ''} terms={searchTerms.text} /></span>
+                {#if todo.title.includes('\n')}<span class="todo-title__more" aria-label="Çok satırlı görev">…</span>{/if}
+              </span>
+            {/if}
           </Button>
         {/if}
 
