@@ -20,8 +20,10 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   color: var(--text);
-  background: color-mix(in srgb, rgb(var(--card-rgb)) 97%, var(--page-bg));
-  border: 1px solid color-mix(in srgb, var(--text) 12%, var(--separator));
+  background: var(--floating-bg);
+  border: 1px solid var(--floating-border);
+  -webkit-backdrop-filter: blur(var(--floating-blur)) saturate(1.1);
+  backdrop-filter: blur(var(--floating-blur)) saturate(1.1);
   border-radius: var(--radius-card);
   box-shadow: 0 24px 70px rgb(0 0 0 / 45%);
 }
