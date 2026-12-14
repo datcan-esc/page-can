@@ -6,7 +6,7 @@
   import Card from '../ui/Card.svelte';
   import Icon from '../ui/Icon.svelte';
   import Popover from '../ui/Popover.svelte';
-  import type { FavoritePreset } from '../../lib/favorite-presets';
+  import { FAVORITE_PRESETS, type FavoritePreset } from '../../lib/favorite-presets';
   import AppTile from './AppTile.svelte';
   import FavoritePresets from './FavoritePresets.svelte';
   import './favorites.css';
@@ -83,6 +83,30 @@
   ariaLabel="Favoriler"
   class={showNames ? 'favorites-card show-names' : 'favorites-card'}
 >
+  {#if favorites.length === 0}
+    <!-- Empty: one focused layout instead of a mostly blank 4×4 grid. -->
+    <div class="favorite-empty">
+      <div class="favorite-empty__intro">
+        <strong>Favorilerini ekle</strong>
+        <small>Sık kullandığın siteleri tek tıkla ekle.</small>
+      </div>
+      <FavoritePresets {favorites} onAdd={onQuickAdd} showHeader={false} />
+      <div bind:this={addAnchor} class="favorite-empty__more">
+        <Button variant="default" size="sm" onclick={() => onQuickAdd(FAVORITE_PRESETS)}>
+          Hepsini ekle
+        </Button>
+        <Button
+          variant="outlined"
+          size="sm"
+          aria-haspopup="menu"
+          aria-expanded={addMenuOpen}
+          onclick={() => (addMenuOpen = !addMenuOpen)}
+        >
+          <Icon name="plus" size={14} /> Başka site
+        </Button>
+      </div>
+    </div>
+  {:else}
   <div class="favorite-grid">
     {#each visibleFavorites as favorite, index (favorite.id)}
       <AppTile
@@ -127,11 +151,6 @@
       />
     </div>
   </div>
-
-  {#if favorites.length === 0}
-    <div class="favorite-empty-presets">
-      <FavoritePresets {favorites} onAdd={onQuickAdd} />
-    </div>
   {/if}
 </Card>
 
@@ -144,6 +163,8 @@
     <span class="favorite-add-option__icon"><Icon name="grid" size={20} /></span>
     <span><strong>Uygulama klasörü</strong><small>Birden fazla siteyi tek kutuda topla</small></span>
   </Button>
-  <div class="favorite-add-menu__separator" role="separator"></div>
-  <FavoritePresets inMenu {favorites} onAdd={onQuickAdd} />
+  {#if favorites.length > 0}
+    <div class="favorite-add-menu__separator" role="separator"></div>
+    <FavoritePresets inMenu {favorites} onAdd={onQuickAdd} />
+  {/if}
 </Popover>

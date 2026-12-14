@@ -521,13 +521,67 @@
   white-space: nowrap;
 }
 
-.favorite-empty-presets {
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--separator);
+.favorite-empty {
+  container-type: size;
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  align-content: safe center;
+  justify-items: center;
+  gap: var(--space-4);
+  overflow-y: auto;
+  text-align: center;
 }
 
-.favorite-empty-presets .favorite-presets { padding-inline: 0; }
+.favorite-empty__intro {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.favorite-empty__intro strong {
+  color: var(--text);
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+}
+
+.favorite-empty__intro small {
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+
+.favorite-empty .favorite-presets {
+  width: min(100%, 320px);
+  padding: 0;
+}
+
+.favorite-empty .favorite-preset {
+  padding-block: var(--space-2);
+}
+
+.favorite-empty__more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.favorite-empty__more .button { gap: 6px; }
+
+.favorite-empty__more .button--outlined {
+  color: var(--muted);
+}
+
+.favorite-empty__more .button--outlined:hover:not(:disabled),
+.favorite-empty__more .button--outlined[aria-expanded="true"] {
+  color: var(--text);
+}
+
+/* Short cards (small windows): drop the intro and tighten so everything fits. */
+@container (max-height: 340px) {
+  .favorite-empty__intro { display: none; }
+  .favorite-empty { gap: var(--space-3); }
+  .favorite-empty .favorite-preset { padding-block: 6px; }
+}
 
 .favorite-add-option.button {
   width: 100%;
