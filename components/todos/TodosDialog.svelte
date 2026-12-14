@@ -3,17 +3,17 @@
   import { resolveTodoTags } from '../../lib/todos';
   import { createId } from '../../lib/utils';
   import type { Todo, TodoTag } from '../../lib/types';
-  import Button from '../ui/Button.svelte';
+  import IconButton from '../ui/IconButton.svelte';
+  import { matchesTodoSearch } from '../../lib/todo-search';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Icon from '../ui/Icon.svelte';
-  import Input from '../ui/Input.svelte';
   import TodoFilters from './TodoFilters.svelte';
-  import TodoComposer from './TodoComposer.svelte';
+  import TodoEntry from './TodoEntry.svelte';
   import TodoUndo from './TodoUndo.svelte';
   import TodoKeyboardLegend from './TodoKeyboardLegend.svelte';
   import TodoRows from './TodoRows.svelte';
-  import TodoTagManager from './TodoTagManager.svelte';
+  import TodoTagControl from './TodoTagControl.svelte';
   import './todo-filter-transition.css';
   import './todos-dialog.css';
 
@@ -29,12 +29,10 @@
   export let onChange: (todos: Todo[], tags?: TodoTag[]) => void;
   export let onFilterChange: (tagId: string, direction: number) => void;
 
-  type DialogView = 'tasks' | 'tags';
-
-  let composer: TodoComposer | undefined;
+  let composer: TodoEntry | undefined;
   let undo: TodoUndo | undefined;
   let query = '';
-  let dialogView: DialogView = 'tasks';
+  let searching = false;
   let activeTodoRows: TodoRows | undefined;
   let completedTodoRows: TodoRows | undefined;
   let motionDuration = 170;
@@ -43,32 +41,22 @@
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) motionDuration = 0;
   });
 
-  $: normalizedQuery = query.trim().toLocaleLowerCase('tr-TR');
   $: tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   $: selectedTag = tagsById.get(selectedTagId);
   $: active = todos
     .filter((todo) => !todo.completed)
     .filter((todo) => matchesTag(todo, selectedTagId))
-    .filter((todo) => matchesQuery(todo, normalizedQuery, tagsById))
+    .filter((todo) => matchesTodoSearch(todo, tags, query))
     .sort((left, right) => right.createdAt - left.createdAt);
   $: completed = todos
     .filter((todo) => todo.completed)
     .filter((todo) => matchesTag(todo, selectedTagId))
-    .filter((todo) => matchesQuery(todo, normalizedQuery, tagsById))
+    .filter((todo) => matchesTodoSearch(todo, tags, query))
     .sort((left, right) => (right.completedAt ?? 0) - (left.completedAt ?? 0));
   $: filterLabel = selectedTag ? `#${selectedTag.name}` : 'Tümü';
-  $: dialogTitle = dialogView === 'tags' ? 'Etiket yönetimi' : 'Yapılacaklar';
-  $: dialogSubtitle = dialogView === 'tags'
-    ? `${tags.length} etiket`
-    : loading
-      ? `${filterLabel} · yükleniyor`
-      : `${filterLabel} · ${active.length + completed.length} görev`;
-  function matchesQuery(todo: Todo, value: string, tagMap: Map<string, TodoTag>) {
-    if (!value) return true;
-    return todo.title.toLocaleLowerCase('tr-TR').includes(value)
-      || todo.tagIds.some((tagId) =>
-        tagMap.get(tagId)?.name.toLocaleLowerCase('tr-TR').includes(value));
-  }
+  $: dialogSubtitle = loading
+    ? `${filterLabel} · yükleniyor`
+    : `${filterLabel} · ${active.length + completed.length} görev`;
 
   function matchesTag(todo: Todo, tagId: string) {
     return !tagId || todo.tagIds.includes(tagId);
@@ -104,11 +92,6 @@
     onFilterChange(tagId, direction);
   }
 
-  function toggleDialogView() {
-    if (dialogView === 'tasks' && (loading || !tagManagementReady)) return;
-    dialogView = dialogView === 'tasks' ? 'tags' : 'tasks';
-  }
-
   function focusTodoRows(direction: number) {
     const target = direction < 0
       ? (completed.length ? completedTodoRows : activeTodoRows)
@@ -125,57 +108,40 @@
 </script>
 
 <Dialog
-  title={dialogTitle}
+  title="Yapılacaklar"
   subtitle={dialogSubtitle}
   {onClose}
   wide
 >
   <svelte:fragment slot="header-actions">
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={dialogView === 'tasks' && (loading || !tagManagementReady)}
-      title={dialogView === 'tasks' && (loading || !tagManagementReady)
-        ? 'Etiket yönetimi görevler yüklendiğinde kullanılabilir'
-        : dialogView === 'tags' ? 'Görev listesine dön' : 'Etiketleri yeniden adlandır veya sil'}
-      onclick={toggleDialogView}
-    >
-      <Icon name={dialogView === 'tags' ? 'arrow-left' : 'tag'} size={15} />
-      {dialogView === 'tags' ? 'Görevlere dön' : 'Etiketleri yönet'}
-    </Button>
+    <IconButton variant="ghost" label={searching ? 'Aramayı kapat' : 'Görevlerde ara'} aria-pressed={searching} onclick={() => composer?.toggleSearch()}>
+      <Icon name="search" size={15} />
+    </IconButton>
   </svelte:fragment>
 
   <div class="todos-dialog-layout">
-    {#if dialogView === 'tasks'}
-      <Input
-        bind:value={query}
-        type="search"
-        icon="search"
-        class="todo-search"
-        placeholder="Görevlerde veya etiketlerde ara"
-        aria-label="Yapılacaklarda ara"
-        data-autofocus
-      />
-    {/if}
-
-    {#if dialogView === 'tags'}
-      <TodoTagManager {tags} {todos} onChange={updateWorkspace} />
-    {:else}
-      <TodoComposer
+      <TodoEntry
         bind:this={composer}
         {tags}
         onAdd={addTodo}
         onNavigateTodos={() => focusTodoRows(1)}
-        placeholder={selectedTag ? `#${selectedTag.name} için görev ekle` : 'Görev ekle · # ile etiketle'}
+        bind:query
+        bind:searching
+        resultCount={active.length + completed.length}
+        scopeSelector=".dialog-panel"
       />
       <TodoFilters
         {tags}
-        {todos}
+        todos={todos.filter((todo) => !todo.completed)}
         {selectedTagId}
         onSelect={selectFilter}
         onNavigateTodos={focusTodoRows}
         showShortcutHint={showShortcutHints}
-      />
+      >
+        <svelte:fragment slot="management">
+          <TodoTagControl {tags} {todos} disabled={loading || !tagManagementReady} onChange={updateWorkspace} />
+        </svelte:fragment>
+      </TodoFilters>
 
       {#key selectedTagId}
         <div
@@ -194,12 +160,14 @@
                 bind:this={activeTodoRows}
                 todos={active}
                 onDelete={(todo) => undo?.remember(todo)}
-                onFocusComposer={() => composer?.focus()}
+                onFocusComposer={() => void composer?.focus()}
+                onSearch={() => void composer?.search()}
+                {query}
                 completionFeedbackDuration={240}
                 {tags}
                 focusRequest={active.length ? rowFocusRequest : 0}
                 onChange={(updated, nextTags) => updateSubset(active, updated, nextTags)}
-                emptyText={normalizedQuery
+                emptyText={searching
                   ? 'Aramana uygun açık görev yok.'
                   : selectedTagId ? 'Bu etikette açık görev yok.' : 'Açık görev yok.'}
               />
@@ -218,11 +186,13 @@
                   bind:this={completedTodoRows}
                   todos={completed}
                   onDelete={(todo) => undo?.remember(todo)}
-                  onFocusComposer={() => composer?.focus()}
+                  onFocusComposer={() => void composer?.focus()}
+                onSearch={() => void composer?.search()}
+                {query}
                   {tags}
                   focusRequest={!active.length && completed.length ? rowFocusRequest : 0}
                   onChange={(updated, nextTags) => updateSubset(completed, updated, nextTags)}
-                  emptyText={normalizedQuery
+                  emptyText={searching
                     ? 'Aramana uygun tamamlanan görev yok.'
                     : selectedTagId ? 'Bu etikette tamamlanan görev yok.' : 'Henüz tamamlanan görev yok.'}
                 />
@@ -232,7 +202,6 @@
         </div>
       {/key}
       <TodoKeyboardLegend visible={showShortcutHints} />
-    {/if}
     <TodoUndo bind:this={undo} scopeSelector=".dialog-panel" onRestore={restoreTodo} />
   </div>
 </Dialog>

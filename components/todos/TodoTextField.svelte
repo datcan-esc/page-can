@@ -13,7 +13,8 @@
   } from '../../lib/todos';
   import type { TodoTag } from '../../lib/types';
   import { createId } from '../../lib/utils';
-  import Chip from '../ui/Chip.svelte';
+  import Button from '../ui/Button.svelte';
+  import './todo-popover.css';
   import Input from '../ui/Input.svelte';
   import './todo-text-field.css';
 
@@ -24,6 +25,7 @@
   export let onCommit: (value: string) => void;
   export let onCancel: (() => void) | undefined = undefined;
   export let commitOnBlur = false;
+  export let onBlurCommit: ((value: string) => void) | undefined = undefined;
   export let trailing = false;
   export let tags: TodoTag[] = [];
   export let enableTagSuggestions = false;
@@ -180,7 +182,10 @@
 
   function handleBlur() {
     trigger = null;
-    if (commitOnBlur) commit();
+    if (commitOnBlur) {
+      if (onBlurCommit) onBlurCommit(value);
+      else commit();
+    }
   }
 </script>
 
@@ -219,10 +224,10 @@
       aria-label="Etiket önerileri"
     >
       {#each matchingTags as tag, index (tag.id)}
-        <Chip
+        <Button
           id={`${suggestionsId}-${index}`}
-          selected={selectedSuggestion === index}
-          color={tag.color}
+          variant="ghost"
+          tabindex={-1}
           class="todo-tag-suggestion"
           role="option"
           aria-label={`#${tag.name}`}
@@ -230,21 +235,21 @@
           onmousedown={(event: MouseEvent) => event.preventDefault()}
           onmouseenter={() => (selectedSuggestion = index)}
           onclick={() => void selectSuggestion(index)}
-        >#{tag.name}</Chip>
+        ><span class="todo-tag-dot" style={`--tag-color: ${tag.color}`}></span>#{tag.name}</Button>
       {/each}
       {#if createName}
-        <Chip
+        <Button
           id={`${suggestionsId}-${matchingTags.length}`}
-          selected={selectedSuggestion === matchingTags.length}
-          color={todoTagColor(createName)}
-          class="todo-tag-suggestion"
+          variant="ghost"
+          tabindex={-1}
+          class="todo-tag-suggestion todo-tag-suggestion--create"
           role="option"
           aria-label={`#${createName} etiketini oluştur`}
           aria-selected={selectedSuggestion === matchingTags.length}
           onmousedown={(event: MouseEvent) => event.preventDefault()}
           onmouseenter={() => (selectedSuggestion = matchingTags.length)}
           onclick={() => void selectSuggestion(matchingTags.length)}
-        >#{createName}</Chip>
+        ><span class="todo-tag-dot" style={`--tag-color: ${todoTagColor(createName)}`}></span>Yeni etiket oluştur: #{createName}</Button>
       {/if}
     </div>
   {/if}

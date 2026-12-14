@@ -1,0 +1,8 @@
+.todo-entry {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.todo-entry [hidden] {
+  display: none;
+}
