@@ -35,6 +35,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Badges sit inline in the text flow, so wrapped lines continue under them. */
+.todo-title__full .todo-title__inline-badge.badge {
+  --badge-max-width: none;
+  display: inline-flex;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
 .todo-row.completed .todo-title__full {
   color: var(--muted);
   text-decoration: line-through;

@@ -311,8 +311,10 @@
             onclick={() => toggleExpanded(todo)}
           >
             {#if open}
-              <!-- Expanded: the task exactly as typed (tags included), simply wrapped. -->
-              <span class="todo-title__full"><TodoHighlight text={todoDraftText(todo, tags)} terms={[...searchTerms.text, ...searchTerms.tags]} /></span>
+              <!-- Expanded: same badges + text as the collapsed row, flowing as one wrapped paragraph. -->
+              <span class="todo-title__full">
+                {#each todoTags as tag (tag.id)}<Badge color={tag.color} class="todo-title__inline-badge">#<TodoHighlight text={tag.name} terms={searchTerms.tags} /></Badge>{/each}<TodoHighlight text={todo.title} terms={searchTerms.text} />
+              </span>
             {:else}
               <span
                 class:todo-title__content--untagged={!todoTags.length}
