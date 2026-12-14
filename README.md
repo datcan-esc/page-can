@@ -132,6 +132,12 @@ Yeni sekme açılışında yalnızca son beş yer imi, aktif görevler ve haftal
 
 ## Klavye kısayolları
 
+### Komut paleti
+
+`Cmd/Ctrl + K` (veya bir yazı alanı odakta değilken `/`) komut paletini açar. Paletten tüm eylemler (yeni görev/not, odak sayacı, istatistikler, ayarlar…), favoriler ve klasör uygulamaları, notlar, aktif görevler ve tüm yer imleri aranabilir. Arama Türkçe karakterlere ve büyük/küçük harfe duyarsızdır; en iyi eşleşmenin grubu üstte gösterilir. Eşleşme yoksa yazılan metin `Enter` ile doğrudan görev olarak eklenir (`#etiket` desteklenir) veya “Not olarak kaydet” ile nota dönüşür. `↑/↓` (veya `Ctrl + N/P`) seçer, `Escape` önce aramayı temizler sonra paleti kapatır.
+
+`N` tuşu ana sayfadaki hızlı not alanına odaklanır (bir favori `N` kısayolunu kullanıyorsa favori önceliklidir).
+
 Favori, odak zamanlayıcısı ve medya kısayolları yeni sekme sayfası açık ve odaktayken çalışır. Yazı alanları, kontroller veya tarayıcının adres çubuğu odaktayken devreye girmez. Dinamik sayıda favoriye izin vermek için Chromium'un manifestte önceden tanımlanan global `commands` sistemi kullanılmaz.
 
 Tek harf, Space, F1–F12 veya Alt, Ctrl, Shift ve Meta içeren bir kombinasyon kullanılabilir. Aynı kısayol favori, odak zamanlayıcısı ve medya denetimi arasında tekrar kullanılamaz.
