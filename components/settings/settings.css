@@ -120,30 +120,65 @@
   position: relative;
   display: grid;
   width: 100%;
-  max-height: 220px;
-  aspect-ratio: 16 / 9;
+  min-height: 160px;
   place-items: center;
   overflow: hidden;
-  padding: 0;
+  padding: var(--space-3);
   color: var(--text);
-  background: var(--page-bg);
+  background:
+    repeating-conic-gradient(var(--surface-soft) 0% 25%, transparent 0% 50%) 50% / 16px 16px,
+    var(--page-bg);
   border: 1px solid var(--separator);
   border-radius: var(--radius-lg);
   cursor: pointer;
 }
 
-.wallpaper-preview img,
-.wallpaper-preview__dim {
-  position: absolute;
-  inset: 0;
+/* The stage keeps the photo's real aspect ratio, never cropped or stretched. */
+.wallpaper-preview__stage {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.wallpaper-preview__stage img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: fill;
   pointer-events: none;
 }
 
+/* The part of the photo a full-screen page shows; outside it is dimmed. */
+.wallpaper-preview__frame {
+  position: absolute;
+  border: 1.5px solid color-mix(in srgb, var(--tint) 85%, transparent);
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 50%);
+  pointer-events: none;
+  transition: left var(--transition-fast), top var(--transition-fast);
+}
+
 .wallpaper-preview__dim {
+  position: absolute;
+  inset: 0;
   background: var(--shade);
+}
+
+.wallpaper-preview__label {
+  position: absolute;
+  bottom: var(--space-1);
+  left: 50%;
+  padding: 1px 6px;
+  color: var(--tint);
+  font-size: var(--type-2xs);
+  white-space: nowrap;
+  background: rgb(0 0 0 / 45%);
+  border-radius: var(--radius-pill);
+  transform: translateX(-50%);
 }
 
 .wallpaper-empty {
@@ -311,17 +346,111 @@
   gap: var(--space-5) var(--space-6);
 }
 
-.border-options {
+.accent-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: var(--space-6);
-  margin-top: var(--space-5);
+  gap: var(--space-3);
 }
 
-.border-options > .segmented-toggle {
-  justify-self: start;
+.accent-choice {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: var(--surface-soft);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
 }
+
+.accent-choice:hover:not(:disabled) { opacity: 0.8; }
+
+.accent-choice.is-selected {
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-soft));
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+  opacity: 1;
+}
+
+.accent-choice:disabled { cursor: not-allowed; opacity: 0.4; }
+
+.accent-choice--custom {
+  display: grid;
+  gap: var(--space-3);
+  cursor: default;
+}
+
+.accent-choice__select {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.accent-choice--custom .color-control__label { display: none; }
+
+.accent-choice__radio {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.is-selected .accent-choice__radio { border-color: var(--primary); }
+
+.is-selected .accent-choice__radio::after {
+  position: absolute;
+  inset: 3px;
+  content: '';
+  background: var(--primary);
+  border-radius: 50%;
+}
+
+.accent-choice__copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.accent-choice__copy b { font-size: var(--type-title); font-weight: var(--weight-title); }
+.accent-choice__copy small { color: var(--muted); font-size: var(--type-body); line-height: 1.4; }
+
+.accent-choice__swatch {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+}
+
+.border-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.border-field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.border-field .color-control__label:not(.border-field__head .color-control__label) { display: none; }
 
 .shortcut-settings-row {
   padding-block: var(--space-4);
@@ -459,7 +588,7 @@
   }
 
   .color-grid,
-  .border-options,
+  .accent-choices,
   .settings-ranges--columns {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -469,7 +598,7 @@
     padding: var(--space-3);
   }
 
-  .wallpaper-preview {
-    aspect-ratio: 4 / 3;
+  .wallpaper-preview__stage {
+    max-height: 180px;
   }
 }

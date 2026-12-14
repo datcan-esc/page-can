@@ -77,6 +77,27 @@
   white-space: nowrap;
 }
 
+.todo-title__text.is-open {
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Expanded rows wrap tags onto the text instead of clipping them. */
+.todo-row.expanded .todo-title__content {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  overflow: visible;
+}
+
+.todo-row.expanded .todo-title.button {
+  height: auto;
+  align-items: flex-start;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  text-align: left;
+}
+
 .todo-row.completed .todo-title__text {
   color: var(--muted);
   text-decoration: line-through;

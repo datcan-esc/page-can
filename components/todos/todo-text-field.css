@@ -21,8 +21,8 @@
   left: 0;
   display: grid;
   width: max-content;
-  min-width: 220px;
-  max-width: min(100%, 360px);
+  min-width: 160px;
+  max-width: min(100%, 260px);
   max-height: 240px;
   gap: 1px;
   padding: var(--space-1);
@@ -38,30 +38,27 @@
   scrollbar-width: thin;
 }
 
-.todo-tag-suggestion.button {
+.todo-tag-suggestion.chip {
+  --chip-max-width: 220px;
   width: 100%;
-  min-height: 30px;
   justify-content: flex-start;
+}
+
+.todo-tag-suggestion-create {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  color: var(--card-text);
-  font-size: var(--type-sm);
-  font-weight: var(--weight-body);
-  border-radius: var(--radius-sm);
+  margin-top: 2px;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--floating-border);
 }
 
-.todo-tag-suggestion[aria-selected="true"] {
-  background: color-mix(in srgb, var(--primary) 22%, transparent);
-}
+.todo-tag-suggestion-create .chip { flex: 1; }
 
-.todo-tag-suggestion--create.button {
-  margin-top: var(--space-1);
+.todo-tag-suggestion-create__label {
+  padding-right: var(--space-1);
   color: var(--muted);
-  box-shadow: 0 -1px var(--floating-border);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  font-size: var(--type-2xs);
 }
 
 .todo-edit-field {
@@ -80,3 +77,9 @@
 
 /* Our own clear button replaces the browser's search cancel "x". */
 .todo-entry input[type="search"]::-webkit-search-cancel-button { display: none; }
+
+.todo-tag-suggestion-create:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}

@@ -1,5 +1,5 @@
 .todo-popover {
-  --popover-min-width: 220px;
+  --popover-min-width: 190px;
   --popover-max-width: 360px;
   --popover-padding: var(--space-1);
   max-height: calc(100dvh - var(--space-6));
@@ -31,6 +31,16 @@
 .todo-menu-item:focus-visible,
 .todo-menu-item:hover {
   background: var(--card-surface-hover);
+}
+
+.todo-menu-item kbd {
+  margin-left: auto;
+  padding: 0 5px;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-2xs);
+  border: 1px solid var(--floating-border);
+  border-radius: var(--radius-xs);
 }
 
 .todo-menu-item__label {

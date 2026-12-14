@@ -14,6 +14,7 @@
   import type { TodoTag } from '../../lib/types';
   import { createId } from '../../lib/utils';
   import Button from '../ui/Button.svelte';
+  import Chip from '../ui/Chip.svelte';
   import './todo-popover.css';
   import Input from '../ui/Input.svelte';
   import './todo-text-field.css';
@@ -224,10 +225,10 @@
       aria-label="Etiket önerileri"
     >
       {#each matchingTags as tag, index (tag.id)}
-        <Button
+        <Chip
           id={`${suggestionsId}-${index}`}
-          variant="ghost"
-          tabindex={-1}
+          selected={selectedSuggestion === index}
+          color={tag.color}
           class="todo-tag-suggestion"
           role="option"
           aria-label={`#${tag.name}`}
@@ -235,21 +236,24 @@
           onmousedown={(event: MouseEvent) => event.preventDefault()}
           onmouseenter={() => (selectedSuggestion = index)}
           onclick={() => void selectSuggestion(index)}
-        ><span class="todo-tag-dot" style={`--tag-color: ${tag.color}`}></span>#{tag.name}</Button>
+        >#{tag.name}</Chip>
       {/each}
       {#if createName}
-        <Button
-          id={`${suggestionsId}-${matchingTags.length}`}
-          variant="ghost"
-          tabindex={-1}
-          class="todo-tag-suggestion todo-tag-suggestion--create"
-          role="option"
-          aria-label={`#${createName} etiketini oluştur`}
-          aria-selected={selectedSuggestion === matchingTags.length}
-          onmousedown={(event: MouseEvent) => event.preventDefault()}
-          onmouseenter={() => (selectedSuggestion = matchingTags.length)}
-          onclick={() => void selectSuggestion(matchingTags.length)}
-        ><span class="todo-tag-dot" style={`--tag-color: ${todoTagColor(createName)}`}></span>Yeni etiket oluştur: #{createName}</Button>
+        <div class="todo-tag-suggestion-create">
+          <Chip
+            id={`${suggestionsId}-${matchingTags.length}`}
+            selected={selectedSuggestion === matchingTags.length}
+            color={todoTagColor(createName)}
+            class="todo-tag-suggestion"
+            role="option"
+            aria-label={`#${createName} etiketini oluştur`}
+            aria-selected={selectedSuggestion === matchingTags.length}
+            onmousedown={(event: MouseEvent) => event.preventDefault()}
+            onmouseenter={() => (selectedSuggestion = matchingTags.length)}
+            onclick={() => void selectSuggestion(matchingTags.length)}
+          >#{createName}</Chip>
+          <span class="todo-tag-suggestion-create__label">yeni</span>
+        </div>
       {/if}
     </div>
   {/if}

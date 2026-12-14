@@ -62,7 +62,7 @@ export function shortcutGuides(mac: boolean) {
   return [
     { title: 'Görevler', rows: [
       ['↓', 'Listeye geç'], ['J / K', 'Listede gez'], ['X', 'Tamamla'],
-      ['E / ↵', 'Düzenle'], ['#', 'Etiket ekle'], ['⌫', 'Sil'],
+      ['↵', 'Tamamını göster'], ['E', 'Düzenle'], ['#', 'Etiketle düzenle'], ['⌫', 'Sil'],
       [`${command}Z`, 'Geri al'], [`${alt}← / →`, 'Etiket filtresi'],
       ['Esc', 'Girişe dön'], ['/', 'Ara'],
     ] },

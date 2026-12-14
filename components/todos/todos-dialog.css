@@ -72,3 +72,29 @@
   flex: 1;
   overflow-y: auto;
 }
+
+.todo-section__search-toggle.icon-button {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.todo-section__search-toggle.icon-button:hover:not(:disabled),
+.todo-section__search-toggle.icon-button[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.todo-section__search.input-field {
+  margin: calc(var(--space-1) * -1) 0 var(--space-2);
+}
+
+.todo-section__search input::-webkit-search-cancel-button { display: none; }
+
+.todo-tag-control.button {
+  gap: 6px;
+  color: var(--muted);
+}
+
+.todo-tag-control.button:hover:not(:disabled),
+.todo-tag-control.button[aria-expanded="true"] {
+  color: var(--text);
+}

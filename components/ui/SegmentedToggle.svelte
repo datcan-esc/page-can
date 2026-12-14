@@ -4,11 +4,13 @@
     label: string;
     disabled?: boolean;
     swatch?: string;
+    icon?: string;
   }
 </script>
 
 <script lang="ts">
   import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
   import './segmented-toggle.css';
 
   export let value: string;
@@ -27,6 +29,7 @@
       aria-pressed={value === option.value}
       onclick={() => onChange(option.value)}
     >
+      {#if option.icon}<Icon name={option.icon} size={14} />{/if}
       {#if option.swatch}<span class="segmented-toggle__swatch" style:background={option.swatch} aria-hidden="true"></span>{/if}
       {option.label}
     </Button>

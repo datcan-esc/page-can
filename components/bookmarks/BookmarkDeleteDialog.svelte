@@ -9,11 +9,8 @@
   export let onRemove: (bookmark: BookmarkItem) => void | Promise<void>;
 </script>
 
-<ConfirmDialog title="Yer imi silinsin mi?" {onClose} onConfirm={() => onRemove(bookmark)}>
-  <div class="bookmark-delete-details">
-    <strong>{bookmark.title || hostname(bookmark.url)}</strong>
-    <span>{hostname(bookmark.url)}</span>
-    <span>Klasör: {bookmark.path || 'Yer imleri'}</span>
-  </div>
-  <p class="bookmark-delete-description">Bu yer imi tarayıcınızdan silinecek.</p>
+<ConfirmDialog title="Yer imini sil" {onClose} onConfirm={() => onRemove(bookmark)}>
+  <p class="bookmark-delete-description">
+    <strong>{hostname(bookmark.url)}</strong> yer imini silmek istediğinize emin misiniz?
+  </p>
 </ConfirmDialog>

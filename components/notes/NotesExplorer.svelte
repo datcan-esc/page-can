@@ -48,7 +48,7 @@
   let renameDraft = $state('');
   let creatingFolder = $state(false);
   let folderDraft = $state('');
-  let menu = $state<{ entries: NotesMenuEntry[]; anchor: HTMLElement; label: string } | null>(null);
+  let menu = $state<{ entries: NotesMenuEntry[]; anchor: HTMLElement; label: string; key: string } | null>(null);
   let dropTarget = $state<string | null>(null);
   let dragging = $state(false);
 
@@ -266,8 +266,8 @@
     event.stopPropagation();
     focusedKey = row.key;
     menu = row.kind === 'folder'
-      ? { entries: folderMenu(row.folder), anchor: event.currentTarget as HTMLElement, label: `${row.folder.name} işlemleri` }
-      : { entries: noteMenu(row.note), anchor: event.currentTarget as HTMLElement, label: `${noteTitle(row.note)} işlemleri` };
+      ? { entries: folderMenu(row.folder), anchor: event.currentTarget as HTMLElement, label: `${row.folder.name} işlemleri`, key: row.key }
+      : { entries: noteMenu(row.note), anchor: event.currentTarget as HTMLElement, label: `${noteTitle(row.note)} işlemleri`, key: row.key };
   }
 
   // ---------- drag & drop ----------
@@ -381,6 +381,7 @@
             class="explorer-row explorer-row--folder"
             class:is-expanded={row.expanded}
             class:is-drop={dropTarget === row.folder.id}
+            class:has-menu={menu?.key === row.key}
             data-key={row.key}
             data-folder-color={row.folder.color}
             role="treeitem"
@@ -414,6 +415,7 @@
           class="explorer-row explorer-row--note"
           class:is-selected={row.note.id === selectedId}
           class:is-nested={row.depth === 1}
+          class:has-menu={menu?.key === row.key}
           data-key={row.key}
           role="treeitem"
           aria-level={row.depth + 1}

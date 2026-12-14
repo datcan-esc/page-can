@@ -235,10 +235,14 @@
 }
 
 .explorer-row:hover .explorer-row__actions,
-.explorer-row:focus-within .explorer-row__actions { display: flex; }
+.explorer-row:focus-within .explorer-row__actions,
+.explorer-row.has-menu .explorer-row__actions { display: flex; }
 
 .explorer-row:hover .explorer-row__meta,
-.explorer-row:focus-within .explorer-row__meta { display: none; }
+.explorer-row:focus-within .explorer-row__meta,
+.explorer-row.has-menu .explorer-row__meta { display: none; }
+
+.explorer-row.has-menu { background: var(--surface-hover); }
 
 .explorer-row__actions .icon-button {
   width: 22px;

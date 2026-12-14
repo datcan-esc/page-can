@@ -2,9 +2,8 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import { todoKeyAction } from '../../lib/todo-keys';
-  import { TODO_TAGS_PER_TODO_LIMIT, parseTodoDraft, resolveTodoTags, todoDraftText } from '../../lib/todos';
+  import { parseTodoDraft, resolveTodoTags, todoDraftText } from '../../lib/todos';
   import { todoSearchTerms } from '../../lib/todo-search';
-  import { toggleTodoTag } from '../../lib/todo-tags';
   import TodoHighlight from './TodoHighlight.svelte';
   import TodoPopover from './TodoPopover.svelte';
   import type { Todo, TodoTag } from '../../lib/types';
@@ -35,7 +34,8 @@
 
   let menuId = '';
   let menuAnchor: HTMLElement | null = null;
-  let tagMenu = false;
+  /** Row whose full (multi-line) text and all tags are shown. */
+  let expandedId = '';
   let menuElement: HTMLDivElement;
   $: menuTodo = todos.find((todo) => todo.id === menuId);
   $: searchTerms = todoSearchTerms(query);
@@ -111,10 +111,13 @@
     if (editingId === todo.id) cancelEdit();
   }
 
-  async function openMenu(todo: Todo, anchor: HTMLElement, tagsOnly = false) {
+  function toggleExpanded(todo: Todo) {
+    expandedId = expandedId === todo.id ? '' : todo.id;
+  }
+
+  async function openMenu(todo: Todo, anchor: HTMLElement) {
     menuId = todo.id;
     menuAnchor = anchor;
-    tagMenu = tagsOnly;
     await tick();
     menuElement?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
   }
@@ -125,18 +128,9 @@
     if (restoreFocus) void focusId(id);
   }
 
-  async function showTags(value: boolean) {
-    tagMenu = value;
-    await tick();
-    menuElement?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
-  }
-
-  function setTag(todo: Todo, tagId: string) {
-    onChange(todos.map((item) => item.id === todo.id ? toggleTodoTag(item, tagId) : item), tags);
-  }
-
   async function beginEdit(todo: Todo, tag = false) {
     closeMenu(false);
+    expandedId = '';
     editingId = todo.id;
     editingTitle = `${tag ? '# ' : ''}${todoDraftText(todo, tags)}`;
     await tick();
@@ -178,15 +172,7 @@
     onChange(todos.filter((item) => item.id !== todo.id));
   }
 
-  function handleEditAction(todo: Todo) {
-    if (editingId === todo.id) {
-      finishEdit();
-      return;
-    }
-    void beginEdit(todo);
-  }
-
-  function rowElements(): HTMLElement[] {
+    function rowElements(): HTMLElement[] {
     return listElement
       ? [...listElement.querySelectorAll<HTMLElement>('[data-todo-row]')]
         .filter((row) => todos.some((todo) => todo.id === row.dataset.todoId))
@@ -239,6 +225,7 @@
     else if (action === 'last') focusRow(rows[rows.length - 1]);
     else if (action === 'search') onSearch();
     else if (action === 'composer') onFocusComposer();
+    else if (action === 'edit' && event.key === 'Enter') toggleExpanded(todo);
     else if (action === 'edit' || action === 'tag') await beginEdit(todo, action === 'tag');
     else if (action === 'delete') await remove(todo);
     else if (action === 'toggle') {
@@ -264,7 +251,7 @@
     >
       <ListItem
         divider={index < todos.length - 1}
-        expanded={editingId === todo.id}
+        expanded={editingId === todo.id || expandedId === todo.id}
         actionsVisible={menuId === todo.id}
         muted={todo.completed}
         actionsOverlay={editingId !== todo.id}
@@ -315,11 +302,13 @@
             const tag = tagsById.get(tagId);
             return tag ? [tag] : [];
           })}
+          {@const open = expandedId === todo.id}
           <Button
             variant="ghost"
             class="todo-title"
-            title="Görevi düzenle"
-            onclick={() => void beginEdit(todo)}
+            aria-expanded={open}
+            title={open ? 'Daralt' : 'Tamamını göster'}
+            onclick={() => toggleExpanded(todo)}
           >
             <span
               class:todo-title__content--untagged={!todoTags.length}
@@ -327,48 +316,31 @@
             >
               {#if todoTags.length}
                 <span class="todo-title__tags">
-                  {#each todoTags.slice(0, 2) as tag (tag.id)}
+                  {#each open ? todoTags : todoTags.slice(0, 2) as tag (tag.id)}
                     <Badge color={tag.color}>#<TodoHighlight text={tag.name} terms={searchTerms.tags} /></Badge>
                   {/each}
-                  {#if todoTags.length > 2}
+                  {#if !open && todoTags.length > 2}
                     <Badge color="var(--muted)" variant="outline">+{todoTags.length - 2}</Badge>
                   {/if}
                 </span>
               {/if}
-              <span class="todo-title__text"><TodoHighlight text={todo.title.split('\n')[0] ?? ''} terms={searchTerms.text} /></span>
-              {#if todo.title.includes('\n')}<span class="todo-title__more" aria-label="Çok satırlı görev">…</span>{/if}
+              <span class="todo-title__text" class:is-open={open}><TodoHighlight text={open ? todo.title : todo.title.split('\n')[0] ?? ''} terms={searchTerms.text} /></span>
+              {#if !open && todo.title.includes('\n')}<span class="todo-title__more" aria-label="Çok satırlı görev">…</span>{/if}
             </span>
           </Button>
         {/if}
 
         <svelte:fragment slot="actions">
-          <IconButton
-            variant="ghost"
-            label={editingId === todo.id ? 'Kaydet' : 'Düzenle'}
-            onmousedown={(event: MouseEvent) => {
-              if (editingId === todo.id) event.preventDefault();
-            }}
-            onclick={() => handleEditAction(todo)}
-          >
-            <Icon name={editingId === todo.id ? 'check' : 'edit'} size={15} strokeWidth={editingId === todo.id ? 2.4 : 2.1} />
-          </IconButton>
-          {#if editingId !== todo.id}
-            <IconButton variant="ghost" label="Etiketler" aria-haspopup="menu"
-              onclick={(event: MouseEvent) => void openMenu(todo, event.currentTarget as HTMLElement, true)}>
-              <Icon name="tag" size={15} />
+          {#if editingId === todo.id}
+            <IconButton
+              variant="ghost"
+              label="Kaydet"
+              onmousedown={(event: MouseEvent) => event.preventDefault()}
+              onclick={() => finishEdit()}
+            >
+              <Icon name="check" size={15} strokeWidth={2.4} />
             </IconButton>
-          {/if}
-          <IconButton
-            variant="ghost"
-            label="Sil"
-            onmousedown={(event: MouseEvent) => {
-              if (editingId === todo.id) event.preventDefault();
-            }}
-            onclick={() => void remove(todo)}
-          >
-            <Icon name="trash" size={15} strokeWidth={2.1} />
-          </IconButton>
-          {#if editingId !== todo.id}
+          {:else}
             <IconButton variant="ghost" label="Görev menüsü" aria-haspopup="menu" aria-expanded={menuId === todo.id}
               onclick={(event: MouseEvent) => void openMenu(todo, event.currentTarget as HTMLElement)}>
               <Icon name="ellipsis" size={15} />
@@ -387,56 +359,25 @@
 
 {#if menuTodo}
   <TodoPopover anchor={menuAnchor} label="Görev menüsü" onClose={() => closeMenu(false)}>
-    <div bind:this={menuElement} role="presentation" onkeydown={(event) => {
-      if (event.key === 'ArrowLeft' && tagMenu) {
-        event.preventDefault();
-        event.stopPropagation();
-        void showTags(false);
-      }
-    }}>
-      {#if tagMenu}
-        <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => void showTags(false)}>
-          <Icon name="arrow-left" size={15} /> Etiketler
-        </Button>
-        <div class="todo-menu-divider" role="separator"></div>
-        {#each tags as tag (tag.id)}
-          <Button variant="ghost" class="todo-menu-item" role="menuitemcheckbox"
-            aria-checked={menuTodo.tagIds.includes(tag.id)}
-            disabled={!menuTodo.tagIds.includes(tag.id) && menuTodo.tagIds.length >= TODO_TAGS_PER_TODO_LIMIT}
-            onclick={() => { if (menuTodo) setTag(menuTodo, tag.id); }}>
-            <span class="todo-tag-dot" style={`--tag-color: ${tag.color}`}></span>
-            <span class="todo-menu-item__label">#{tag.name}</span>
-            {#if menuTodo.tagIds.includes(tag.id)}<Icon name="check" size={15} />{/if}
-          </Button>
-        {/each}
-        <div class="todo-menu-divider" role="separator"></div>
-        <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => { if (menuTodo) void beginEdit(menuTodo, true); }}>
-          <Icon name="plus" size={15} /> Yeni etiket…
-        </Button>
-      {:else}
-        <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => { if (menuTodo) void beginEdit(menuTodo); }}>
-          <Icon name="edit" size={15} /> Düzenle
-        </Button>
-        <Button variant="ghost" class="todo-menu-item" role="menuitem" aria-haspopup="menu" onclick={() => void showTags(true)}
-          onkeydown={(event: KeyboardEvent) => { if (event.key === 'ArrowRight') { event.preventDefault(); void showTags(true); } }}>
-          <Icon name="tag" size={15} /><span class="todo-menu-item__label">Etiketler</span><Icon name="arrow" size={15} />
-        </Button>
-        <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => {
-          if (!menuTodo) return;
-          const todo = menuTodo;
-          closeMenu();
-          toggle(todo);
-        }}>
-          <Icon name="check" size={15} />{menuTodo.completed ? 'Yapılacaklara taşı' : 'Tamamla'}
-        </Button>
-        <div class="todo-menu-divider" role="separator"></div>
-        <Button variant="ghost" tone="danger" class="todo-menu-item" role="menuitem" onclick={() => {
-          if (!menuTodo) return;
-          const todo = menuTodo;
-          closeMenu(false);
-          remove(todo);
-        }}><Icon name="trash" size={15} /> Sil</Button>
-      {/if}
+    <div bind:this={menuElement} role="presentation">
+      <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => {
+        if (!menuTodo) return;
+        const todo = menuTodo;
+        closeMenu();
+        toggle(todo);
+      }}>
+        <Icon name="check" size={15} />{menuTodo.completed ? 'Yapılacaklara taşı' : 'Tamamla'}<kbd>X</kbd>
+      </Button>
+      <Button variant="ghost" class="todo-menu-item" role="menuitem" onclick={() => { if (menuTodo) void beginEdit(menuTodo); }}>
+        <Icon name="edit" size={15} /> Düzenle<kbd>E</kbd>
+      </Button>
+      <div class="todo-menu-divider" role="separator"></div>
+      <Button variant="ghost" tone="danger" class="todo-menu-item" role="menuitem" onclick={() => {
+        if (!menuTodo) return;
+        const todo = menuTodo;
+        closeMenu(false);
+        remove(todo);
+      }}><Icon name="trash" size={15} /> Sil<kbd>⌫</kbd></Button>
     </div>
   </TodoPopover>
 {/if}

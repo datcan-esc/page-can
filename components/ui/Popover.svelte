@@ -57,6 +57,9 @@
     if (!open || !anchor || !surface) return;
 
     const anchorRect = anchor.getBoundingClientRect();
+    // A hover-only trigger can disappear while its menu is open (the pointer moved
+    // into the menu). Keep the last position instead of jumping to the corner.
+    if (anchorRect.width === 0 && anchorRect.height === 0 && !positionStyle.includes('hidden')) return;
     const surfaceRect = surface.getBoundingClientRect();
     const maxLeft = window.innerWidth - surfaceRect.width - viewportGap;
     const maxTop = window.innerHeight - surfaceRect.height - viewportGap;

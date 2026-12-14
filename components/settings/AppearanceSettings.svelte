@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import type { ThemeMode, ThemePreferences } from '../../lib/types';
   import Button from '../ui/Button.svelte';
   import Checkbox from '../ui/Checkbox.svelte';
@@ -16,17 +17,55 @@
   export let onAccentSource: (enabled: boolean) => Promise<void>;
 
   let fileInput: HTMLInputElement;
+  let customAccent = theme.autoAccent ? '#5e5ce6' : theme.primaryColor;
+  $: photoAccent = theme.autoAccent && hasWallpaper;
+
+  async function chooseAccent(source: 'photo' | 'custom') {
+    if (source === 'photo') {
+      if (!hasWallpaper || processing || photoAccent) return;
+      customAccent = theme.primaryColor;
+      await onAccentSource(true);
+    } else if (photoAccent) {
+      await onAccentSource(false);
+      // Wait for the parent's autoAccent=false to flow back into `theme`.
+      await tick();
+      theme = { ...theme, autoAccent: false, primaryColor: customAccent };
+    }
+  }
   let dragging = false;
   const themeOptions = [
-    { value: 'light', label: 'Açık', swatch: 'var(--tint)' },
-    { value: 'dark', label: 'Koyu', swatch: 'var(--shade)' },
-    { value: 'system', label: 'Sistem', swatch: 'linear-gradient(135deg, var(--tint) 50%, var(--shade) 50%)' },
+    { value: 'light', label: 'Açık', icon: 'sun' },
+    { value: 'dark', label: 'Koyu', icon: 'moon' },
+    { value: 'system', label: 'Sistem', icon: 'monitor' },
   ];
+
+  /** Natural size of the wallpaper, so the preview keeps its real aspect ratio. */
+  let imageSize: { width: number; height: number } | null = null;
+  let viewport = { width: 16, height: 9 };
+  $: imageAspect = imageSize ? imageSize.width / imageSize.height : 16 / 9;
+  $: frame = visibleFrame(imageAspect, viewport.width / viewport.height, theme.wallpaperPosition);
+
+  /** Which part of the photo a full-screen `cover` background shows, in % of the image. */
+  function visibleFrame(image: number, screen: number, position: string) {
+    const [x = 50, y = 50] = position.split(' ').map((part) => Number.parseFloat(part));
+    if (image > screen) {
+      const width = (screen / image) * 100;
+      return { left: ((100 - width) * x) / 100, top: 0, width, height: 100 };
+    }
+    const height = (image / screen) * 100;
+    return { left: 0, top: ((100 - height) * y) / 100, width: 100, height };
+  }
+
+  function measureViewport() {
+    viewport = { width: window.innerWidth, height: window.innerHeight };
+  }
   const positions = [
     { value: '0% 0%', label: 'Sol üst' }, { value: '50% 0%', label: 'Üst' }, { value: '100% 0%', label: 'Sağ üst' },
     { value: '0% 50%', label: 'Sol' }, { value: '50% 50%', label: 'Orta' }, { value: '100% 50%', label: 'Sağ' },
     { value: '0% 100%', label: 'Sol alt' }, { value: '50% 100%', label: 'Alt' }, { value: '100% 100%', label: 'Sağ alt' },
   ];
+
+  onMount(measureViewport);
 
   function setMode(mode: ThemeMode) {
     let { cardColor, pageBackgroundColor } = theme;
@@ -60,6 +99,8 @@
   }
 </script>
 
+<svelte:window onresize={measureViewport} />
+
 <section class="settings-section" aria-labelledby="appearance-settings-title">
   <div class="setting-heading">
     <h3 id="appearance-settings-title">Görünüm</h3>
@@ -79,8 +120,27 @@
       ondrop={dropWallpaper}
     >
       {#if hasWallpaper && wallpaperPreviewUrl}
-        <img src={wallpaperPreviewUrl} alt="Seçili duvar kâğıdı" style:object-position={theme.wallpaperPosition} style:filter={`blur(${theme.wallpaperBlur}px)`} />
-        <span class="wallpaper-preview__dim" style:opacity={theme.wallpaperDim}></span>
+        <span class="wallpaper-preview__stage" style:aspect-ratio={imageAspect} style:width={`min(100%, ${Math.round(240 * imageAspect)}px)`}>
+          <img
+            src={wallpaperPreviewUrl}
+            alt="Seçili duvar kâğıdı"
+            style:filter={`blur(${theme.wallpaperBlur / 3}px)`}
+            onload={(event) => {
+              const img = event.currentTarget as HTMLImageElement;
+              imageSize = { width: img.naturalWidth, height: img.naturalHeight };
+            }}
+          />
+          <span
+            class="wallpaper-preview__frame"
+            style:left={`${frame.left}%`}
+            style:top={`${frame.top}%`}
+            style:width={`${frame.width}%`}
+            style:height={`${frame.height}%`}
+          >
+            <span class="wallpaper-preview__dim" style:opacity={theme.wallpaperDim}></span>
+            <span class="wallpaper-preview__label">Ekranda görünen alan</span>
+          </span>
+        </span>
       {:else}
         <span class="wallpaper-empty">
           <span class="wallpaper-empty__icon"><Icon name="image" size={26} /></span>
@@ -131,26 +191,62 @@
     <SegmentedToggle value={theme.mode} options={themeOptions} label="Tema" onChange={(mode) => setMode(mode as ThemeMode)} />
   </section>
 
-  <section class="settings-group" aria-labelledby="colors-title">
-    <h4 id="colors-title">Renkler</h4>
-    <div class="accent-source">
-      <div><b>Vurgu rengi</b><p class="settings-description">{theme.autoAccent && hasWallpaper ? 'Fotoğraftan çıkarılan renk kullanılıyor.' : 'Vurgular ve seçili kontroller için bir renk seçin.'}</p></div>
-      <SegmentedToggle
-        value={theme.autoAccent && hasWallpaper ? 'photo' : 'custom'}
-        options={[{ value: 'photo', label: 'Fotoğraftan', disabled: !hasWallpaper || processing }, { value: 'custom', label: 'Özel', disabled: processing }]}
-        label="Vurgu rengi kaynağı"
-        onChange={(value) => void onAccentSource(value === 'photo')}
-      />
+  <section class="settings-group" aria-labelledby="accent-title">
+    <h4 id="accent-title">Vurgu rengi</h4>
+    <p class="settings-description">Seçili kontroller, odak halkaları ve vurgular bu rengi kullanır.</p>
+    <div class="accent-choices" role="radiogroup" aria-labelledby="accent-title">
+      <button
+        type="button"
+        role="radio"
+        class="accent-choice"
+        class:is-selected={photoAccent}
+        aria-checked={photoAccent}
+        disabled={!hasWallpaper || processing}
+        onclick={() => void chooseAccent('photo')}
+      >
+        <span class="accent-choice__radio" aria-hidden="true"></span>
+        <span class="accent-choice__copy">
+          <b>Fotoğraftan</b>
+          <small>{hasWallpaper ? 'Duvar kâğıdına uyan renk otomatik seçilir.' : 'Önce bir duvar kâğıdı seçin.'}</small>
+        </span>
+        {#if hasWallpaper}
+          <span class="accent-choice__swatch" style:background={photoAccent ? theme.primaryColor : 'var(--surface-active)'} aria-hidden="true"></span>
+        {/if}
+      </button>
+
+      <div class="accent-choice accent-choice--custom" class:is-selected={!photoAccent}>
+        <button
+          type="button"
+          role="radio"
+          class="accent-choice__select"
+          aria-checked={!photoAccent}
+          disabled={processing}
+          onclick={() => void chooseAccent('custom')}
+        >
+          <span class="accent-choice__radio" aria-hidden="true"></span>
+          <span class="accent-choice__copy">
+            <b>Özel renk</b>
+            <small>Kendi renginizi seçin.</small>
+          </span>
+        </button>
+        <ColorField label="Özel vurgu rengi" bind:value={theme.primaryColor} disabled={photoAccent || processing} />
+      </div>
     </div>
+  </section>
+
+  <section class="settings-group" aria-labelledby="colors-title">
+    <h4 id="colors-title">Yüzey renkleri</h4>
     <div class="color-grid">
-      <ColorField label="Vurgu rengi" bind:value={theme.primaryColor} disabled={theme.autoAccent && hasWallpaper || processing} />
       <ColorField label="Kart rengi" bind:value={theme.cardColor} />
       <ColorField label="Arka plan rengi" bind:value={theme.pageBackgroundColor} />
-      <ColorField label="İkincil renk" bind:value={theme.secondaryColor} />
-    </div>
-    <div class="border-options">
-      <SegmentedToggle value={theme.borderMode} options={[{ value: 'auto', label: 'Otomatik' }, { value: 'custom', label: 'Özel' }]} label="Kenarlık rengi kaynağı" onChange={(value) => (theme.borderMode = value as ThemePreferences['borderMode'])} />
-      <ColorField label="Kenarlık rengi" bind:value={theme.borderColor} disabled={theme.borderMode === 'auto'} />
+      <ColorField label="İkincil metin" bind:value={theme.secondaryColor} />
+      <div class="border-field">
+        <div class="border-field__head">
+          <span class="color-control__label">Kenarlık</span>
+          <SegmentedToggle value={theme.borderMode} options={[{ value: 'auto', label: 'Otomatik' }, { value: 'custom', label: 'Özel' }]} label="Kenarlık rengi kaynağı" onChange={(value) => (theme.borderMode = value as ThemePreferences['borderMode'])} />
+        </div>
+        <ColorField label="Kenarlık rengi" bind:value={theme.borderColor} disabled={theme.borderMode === 'auto'} />
+      </div>
     </div>
   </section>
 
