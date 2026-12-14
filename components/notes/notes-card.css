@@ -157,3 +157,7 @@
 }
 
 .notes-card__undo button:hover { background: var(--surface-hover); }
+
+.notes-card__row.list-item {
+  --list-item-actions-space: 44px;
+}

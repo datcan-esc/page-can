@@ -145,10 +145,11 @@
   translate: 0;
 }
 
-.todo-row.actions-overlay:hover .list-item__content,
-.todo-row.actions-overlay:focus-within .list-item__content,
-.todo-row.actions-overlay.actions-visible .list-item__content {
-  padding-right: calc(var(--space-6) * 5);
-  -webkit-mask-image: none;
-  mask-image: none;
+/*
+ * Only the ⋯ button remains, so hovering just fades the last few characters
+ * under it (via the shared list mask) instead of reserving a wide gutter that
+ * shrinks and reflows the text.
+ */
+.todo-row {
+  --list-item-actions-space: 44px;
 }

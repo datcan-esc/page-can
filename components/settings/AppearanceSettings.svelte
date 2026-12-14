@@ -23,9 +23,9 @@
   let advancedOpen = false;
 
   const themeOptions = [
-    { value: 'light', label: 'Açık', icon: 'sun' },
-    { value: 'dark', label: 'Koyu', icon: 'moon' },
-    { value: 'system', label: 'Sistem', icon: 'monitor' },
+    { value: 'system', label: 'Sistem' },
+    { value: 'light', label: 'Açık' },
+    { value: 'dark', label: 'Koyu' },
   ];
 
   /** macOS-like accent palette. */
@@ -87,7 +87,20 @@
     </Button>
   </header>
 
-  <!-- 1. Wallpaper: shown at its real aspect ratio, fading into the page. -->
+  <!-- 1. Theme first: it decides how everything below looks. -->
+  <div class="appearance__row">
+    <label for="appearance-theme">Tema</label>
+    <span class="appearance__select">
+      <select id="appearance-theme" value={theme.mode} onchange={(event) => setMode((event.currentTarget as HTMLSelectElement).value as ThemeMode)}>
+        {#each themeOptions as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
+      <Icon name="chevron-down" size={14} />
+    </span>
+  </div>
+
+  <!-- 2. Wallpaper at its real aspect ratio. -->
   <div
     class="wallpaper-hero"
     class:wallpaper-hero--empty={!hasWallpaper}
@@ -135,11 +148,6 @@
     </div>
   {/if}
 
-  <!-- 2. Theme -->
-  <div class="appearance__section">
-    <h4>Tema</h4>
-    <SegmentedToggle value={theme.mode} options={themeOptions} label="Tema" onChange={(mode) => setMode(mode as ThemeMode)} />
-  </div>
 
   <!-- 3. Accent colour: one row of swatches, like macOS. -->
   <div class="appearance__section">
