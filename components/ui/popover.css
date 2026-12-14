@@ -7,7 +7,7 @@
   color: var(--text);
   background: color-mix(in srgb, rgb(var(--card-rgb)) 98%, var(--page-bg));
   border: 1px solid color-mix(in srgb, var(--text) 12%, var(--separator));
-  border-radius: 11px;
+  border-radius: var(--radius-control);
   box-shadow: 0 16px 44px rgb(0 0 0 / 38%);
   transform-origin: top left;
   animation: popover-enter 130ms ease-out;

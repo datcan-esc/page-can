@@ -29,8 +29,8 @@
 .detail-stat-summary strong {
   overflow: hidden;
   color: var(--text);
-  font-size: 18px;
-  font-weight: 620;
+  font-size: var(--type-xl);
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -129,7 +129,7 @@
   width: 100%;
   min-height: 2px;
   background: color-mix(in srgb, var(--primary) 48%, var(--muted));
-  border-radius: 4px 4px 2px 2px;
+  border-radius: calc(var(--radius-xs) - 1px) calc(var(--radius-xs) - 1px) calc(var(--radius-xs) - 3px) calc(var(--radius-xs) - 3px);
 }
 
 .chart-bar.today > span {
@@ -179,7 +179,7 @@
 }
 
 .detail-stat-summary strong {
-  font-size: 22px;
+  font-size: calc(var(--type-2xl) - 2px);
 }
 
 .detail-stat-summary span {
@@ -215,7 +215,7 @@
   color: var(--text);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   font: inherit;
   text-align: left;
@@ -238,8 +238,8 @@
   align-self: end;
   justify-self: end;
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 620;
+  font-size: var(--type-md);
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -0.035em;
@@ -247,12 +247,12 @@
 }
 
 .month-day.today.has-data {
-  border-color: color-mix(in srgb, var(--primary) 80%, white 20%);
+  border-color: color-mix(in srgb, var(--primary) 80%, var(--tint) 20%);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .month-day.selected {
-  border-color: color-mix(in srgb, var(--primary) 82%, white 18%);
+  border-color: color-mix(in srgb, var(--primary) 82%, var(--tint) 18%);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 14%, transparent);
 }
 

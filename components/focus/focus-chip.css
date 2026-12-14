@@ -48,7 +48,7 @@
   height: 3px;
   overflow: hidden;
   background: var(--card-surface-active);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) - 3px);
 }
 
 .focus-chip__bar > span {
