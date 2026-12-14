@@ -602,3 +602,221 @@
     max-height: 180px;
   }
 }
+
+/* ---------- Apple-style grouped preferences ---------- */
+
+.pref-page {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.pref-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.pref-header h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-xl);
+  font-weight: var(--weight-title);
+}
+
+.pref-header p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--type-sm);
+}
+
+.pref-reset.button {
+  flex: 0 0 auto;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.pref-reset.button:hover:not(:disabled) { color: var(--text); }
+
+.pref-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pref-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--space-1);
+}
+
+.pref-group__header h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+}
+
+.pref-group__box {
+  overflow: hidden;
+  background: var(--surface-soft);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-control);
+}
+
+/* Hairline between rows, inset from the left like macOS. */
+.pref-group__box > * + * {
+  box-shadow: 0 -1px 0 var(--separator);
+}
+
+.pref-group__footnote {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.pref-row {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+}
+
+.pref-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.pref-row__text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.pref-row__label {
+  color: var(--text);
+  font-size: var(--type-title);
+  font-weight: var(--weight-medium);
+}
+
+.pref-row__description {
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
+.pref-row__control {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.pref-row--disabled .pref-row__text,
+.pref-row--disabled .pref-row__control { opacity: 0.45; }
+
+.pref-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pref-slider input[type="range"] {
+  width: 180px;
+  accent-color: var(--primary);
+}
+
+.pref-slider output {
+  min-width: 42px;
+  color: var(--muted);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pref-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Wallpaper summary row: thumbnail + text + actions, like macOS Wallpaper. */
+.wallpaper-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.wallpaper-thumb {
+  display: grid;
+  width: 176px;
+  height: 110px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--space-1);
+  background:
+    repeating-conic-gradient(var(--surface-soft) 0% 25%, transparent 0% 50%) 50% / 12px 12px,
+    var(--page-bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.wallpaper-thumb:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
+
+.wallpaper-thumb--dragging {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.wallpaper-thumb .wallpaper-preview__stage {
+  max-width: 100%;
+  height: auto;
+  box-shadow: none;
+}
+
+.wallpaper-thumb__empty {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface-active);
+  border-radius: var(--radius-control);
+}
+
+.wallpaper-summary__text {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.wallpaper-summary__text b {
+  color: var(--text);
+  font-size: var(--type-title);
+  font-weight: var(--weight-title);
+}
+
+.wallpaper-summary__text span {
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.45;
+}
+
+.wallpaper-summary__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .pref-row { flex-wrap: wrap; }
+  .pref-slider input[type="range"] { width: 140px; }
+  .wallpaper-summary { flex-direction: column; align-items: flex-start; }
+}

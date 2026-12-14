@@ -1,21 +1,29 @@
 <script lang="ts">
+  import Button from '../ui/Button.svelte';
+  import Icon from '../ui/Icon.svelte';
   import ShortcutField from '../ui/ShortcutField.svelte';
   import { displayShortcut, shortcutErrors, shortcutGuides, shortcutRows, type ShortcutDraft } from './lib/shortcuts';
 
   export let draft: ShortcutDraft;
   export let favoriteShortcuts: string[];
   export let reservedShortcuts: string[];
+  export let onReset: () => void;
 
   const mac = /mac/i.test(globalThis.navigator?.platform ?? '');
   const guides = shortcutGuides(mac);
   $: errors = shortcutErrors(draft, favoriteShortcuts, reservedShortcuts);
 </script>
 
-<section class="settings-section" aria-labelledby="shortcut-settings-title">
-  <div class="setting-heading">
-    <h3 id="shortcut-settings-title">Kısayollar</h3>
-    <p>Günlük eylemler için kendi tuşlarınızı seçin; tüm kısayolları burada bulun.</p>
-  </div>
+<section class="settings-section pref-page" aria-labelledby="shortcut-settings-title">
+  <header class="pref-header">
+    <div>
+      <h3 id="shortcut-settings-title">Kısayollar</h3>
+      <p>Günlük eylemler için kendi tuşlarını seç; tüm kısayollar burada.</p>
+    </div>
+    <Button variant="outlined" size="sm" class="pref-reset" onclick={onReset}>
+      <Icon name="reset" size={14} /> Varsayılana dön
+    </Button>
+  </header>
   <section class="settings-group" aria-labelledby="general-shortcuts-title">
     <h4 id="general-shortcuts-title">Genel</h4>
     <p class="settings-description">Bir kısayola tıklayıp yeni tuşa basın. Esc kaydı iptal eder.</p>

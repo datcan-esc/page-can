@@ -245,9 +245,10 @@
           onWallpaper={handleWallpaper}
           onRemove={removeCurrentWallpaper}
           onAccentSource={toggleAutoAccent}
+          onReset={resetDefaults}
         />
       {:else if activeSection === 'shortcuts'}
-        <ShortcutSettings bind:draft={shortcutDraft} {favoriteShortcuts} {reservedShortcuts} />
+        <ShortcutSettings bind:draft={shortcutDraft} {favoriteShortcuts} {reservedShortcuts} onReset={resetDefaults} />
       {:else}
         <section class="settings-section" aria-labelledby="backup-settings-title">
           <div class="setting-heading">
@@ -285,9 +286,4 @@
 
   {#if saveError}<p class="form-error settings-save-error" role="alert">{saveError}</p>{/if}
 
-  <svelte:fragment slot="footer-leading">
-    {#if activeSection !== 'backup'}
-      <Button variant="ghost" onclick={resetDefaults} disabled={saving || processingWallpaper || processingBackup}>Varsayılanlara dön</Button>
-    {/if}
-  </svelte:fragment>
 </Dialog>

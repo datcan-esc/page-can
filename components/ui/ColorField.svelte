@@ -5,6 +5,8 @@
   export let value: string;
   export let label: string;
   export let disabled = false;
+  /** Hide the visible label (e.g. inside a settings row that already shows it). */
+  export let compact = false;
   let hex = value;
   $: hex = value;
 
@@ -14,8 +16,8 @@
   }
 </script>
 
-<div class="color-control" class:color-control--disabled={disabled}>
-  <span class="color-control__label">{label}</span>
+<div class="color-control" class:color-control--disabled={disabled} class:color-control--compact={compact}>
+  {#if !compact}<span class="color-control__label">{label}</span>{/if}
   <div class="color-control__inputs">
     <input
       type="color"

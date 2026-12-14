@@ -2,10 +2,12 @@
   import { onMount, tick } from 'svelte';
   import type { ThemeMode, ThemePreferences } from '../../lib/types';
   import Button from '../ui/Button.svelte';
-  import Checkbox from '../ui/Checkbox.svelte';
   import ColorField from '../ui/ColorField.svelte';
   import Icon from '../ui/Icon.svelte';
   import SegmentedToggle from '../ui/SegmentedToggle.svelte';
+  import Switch from '../ui/Switch.svelte';
+  import SettingsGroup from './SettingsGroup.svelte';
+  import SettingsRow from './SettingsRow.svelte';
 
   export let theme: ThemePreferences;
   export let hasWallpaper: boolean;
@@ -15,6 +17,7 @@
   export let onWallpaper: (file: File) => Promise<void>;
   export let onRemove: () => Promise<void>;
   export let onAccentSource: (enabled: boolean) => Promise<void>;
+  export let onReset: () => void;
 
   let fileInput: HTMLInputElement;
   let customAccent = theme.autoAccent ? '#5e5ce6' : theme.primaryColor;
@@ -101,166 +104,163 @@
 
 <svelte:window onresize={measureViewport} />
 
-<section class="settings-section" aria-labelledby="appearance-settings-title">
-  <div class="setting-heading">
-    <h3 id="appearance-settings-title">Görünüm</h3>
-    <p>Size ait bir başlangıç. Fotoğraf, renkler ve yumuşak yüzeyler.</p>
-  </div>
+<section class="settings-section pref-page" aria-labelledby="appearance-settings-title">
+  <header class="pref-header">
+    <div>
+      <h3 id="appearance-settings-title">Görünüm</h3>
+      <p>Duvar kâğıdı, tema ve renkler.</p>
+    </div>
+    <Button variant="outlined" size="sm" class="pref-reset" onclick={onReset} disabled={processing}>
+      <Icon name="reset" size={14} /> Varsayılana dön
+    </Button>
+  </header>
 
-  <div class="wallpaper-hero" aria-busy={processing}>
-    <button
-      class="wallpaper-preview"
-      class:wallpaper-preview--dragging={dragging}
-      type="button"
-      aria-label={hasWallpaper ? 'Duvar kâğıdını değiştir; fotoğraf da sürükleyebilirsiniz' : 'Fotoğraf seç; fotoğraf da sürükleyebilirsiniz'}
-      disabled={processing}
-      onclick={() => fileInput.click()}
-      ondragover={(event) => { event.preventDefault(); if (!processing) dragging = true; }}
-      ondragleave={() => (dragging = false)}
-      ondrop={dropWallpaper}
-    >
-      {#if hasWallpaper && wallpaperPreviewUrl}
-        <span class="wallpaper-preview__stage" style:aspect-ratio={imageAspect} style:width={`min(100%, ${Math.round(240 * imageAspect)}px)`}>
-          <img
-            src={wallpaperPreviewUrl}
-            alt="Seçili duvar kâğıdı"
-            style:filter={`blur(${theme.wallpaperBlur / 3}px)`}
-            onload={(event) => {
-              const img = event.currentTarget as HTMLImageElement;
-              imageSize = { width: img.naturalWidth, height: img.naturalHeight };
-            }}
-          />
-          <span
-            class="wallpaper-preview__frame"
-            style:left={`${frame.left}%`}
-            style:top={`${frame.top}%`}
-            style:width={`${frame.width}%`}
-            style:height={`${frame.height}%`}
-          >
-            <span class="wallpaper-preview__dim" style:opacity={theme.wallpaperDim}></span>
-            <span class="wallpaper-preview__label">Ekranda görünen alan</span>
+  <SettingsGroup title="Duvar kâğıdı" footnote="Fotoğrafın yalnızca bu cihazda saklanır; çerçeve, ekranda görünecek bölümü gösterir.">
+    <div class="wallpaper-summary" aria-busy={processing}>
+      <button
+        class="wallpaper-thumb"
+        class:wallpaper-thumb--dragging={dragging}
+        type="button"
+        aria-label={hasWallpaper ? 'Duvar kâğıdını değiştir; fotoğraf da sürükleyebilirsiniz' : 'Fotoğraf seç; fotoğraf da sürükleyebilirsiniz'}
+        disabled={processing}
+        onclick={() => fileInput.click()}
+        ondragover={(event) => { event.preventDefault(); if (!processing) dragging = true; }}
+        ondragleave={() => (dragging = false)}
+        ondrop={dropWallpaper}
+      >
+        {#if hasWallpaper && wallpaperPreviewUrl}
+          <span class="wallpaper-preview__stage" style:aspect-ratio={imageAspect} style:width={`${Math.round(Math.min(166, 100 * imageAspect))}px`}>
+            <img
+              src={wallpaperPreviewUrl}
+              alt="Seçili duvar kâğıdı"
+              style:filter={`blur(${theme.wallpaperBlur / 4}px)`}
+              onload={(event) => {
+                const img = event.currentTarget as HTMLImageElement;
+                imageSize = { width: img.naturalWidth, height: img.naturalHeight };
+              }}
+            />
+            <span
+              class="wallpaper-preview__frame"
+              style:left={`${frame.left}%`}
+              style:top={`${frame.top}%`}
+              style:width={`${frame.width}%`}
+              style:height={`${frame.height}%`}
+            >
+              <span class="wallpaper-preview__dim" style:opacity={theme.wallpaperDim}></span>
+            </span>
           </span>
-        </span>
-      {:else}
-        <span class="wallpaper-empty">
-          <span class="wallpaper-empty__icon"><Icon name="image" size={26} /></span>
-          <strong>Fotoğraf seç</strong>
-          <small>Bir fotoğraf sürükleyin veya seçmek için tıklayın.</small>
-        </span>
-      {/if}
-    </button>
-    <div class="wallpaper-toolbar">
-      <p class="settings-description" role="status" aria-live="polite">{processing ? 'Fotoğraf işleniyor…' : 'Fotoğrafınız yalnızca bu cihazda saklanır.'}</p>
-      <div class="wallpaper-actions">
-        <Button variant="outlined" size="sm" onclick={() => fileInput.click()} disabled={processing}>
-          <Icon name="image" size={15} />{hasWallpaper ? 'Fotoğraf değiştir' : 'Fotoğraf seç'}
-        </Button>
-        {#if hasWallpaper}<Button variant="ghost" size="sm" onclick={onRemove} disabled={processing}>Kaldır</Button>{/if}
-      </div>
-    </div>
-    <input bind:this={fileInput} hidden type="file" accept="image/*" disabled={processing} onchange={(event) => {
-      const input = event.currentTarget;
-      const file = input.files?.[0];
-      if (file) void onWallpaper(file);
-      input.value = '';
-    }} />
-    {#if error}<p class="form-error" role="alert">{error}</p>{/if}
-  </div>
+        {:else}
+          <span class="wallpaper-thumb__empty"><Icon name="image" size={22} /></span>
+        {/if}
+      </button>
 
-  <fieldset class="wallpaper-controls" disabled={!hasWallpaper || processing}>
-    <legend class="visually-hidden">Duvar kâğıdı görünümü</legend>
-    <div class="settings-ranges">
-      <label class="range-field"><span><b>Karartma</b><output>{Math.round(theme.wallpaperDim * 100)}%</output></span><input type="range" min="0" max="0.75" step="0.01" bind:value={theme.wallpaperDim} aria-valuetext={`${Math.round(theme.wallpaperDim * 100)} yüzde`} /></label>
-      <label class="range-field"><span><b>Bulanıklık</b><output>{theme.wallpaperBlur} px</output></span><input type="range" min="0" max="20" step="1" bind:value={theme.wallpaperBlur} aria-valuetext={`${theme.wallpaperBlur} piksel`} /></label>
+      <div class="wallpaper-summary__text">
+        <b>{hasWallpaper ? 'Fotoğraf' : 'Duvar kâğıdı yok'}</b>
+        <span role="status" aria-live="polite">
+          {processing ? 'Fotoğraf işleniyor…' : hasWallpaper ? 'Değiştirmek için tıkla veya yeni bir fotoğraf sürükle.' : 'Bir fotoğraf seç ya da buraya sürükle.'}
+        </span>
+        <div class="wallpaper-summary__actions">
+          <Button variant="outlined" size="sm" onclick={() => fileInput.click()} disabled={processing}>
+            {hasWallpaper ? 'Değiştir…' : 'Fotoğraf seç…'}
+          </Button>
+          {#if hasWallpaper}
+            <Button variant="ghost" size="sm" onclick={onRemove} disabled={processing}>Kaldır</Button>
+          {/if}
+        </div>
+      </div>
+      <input bind:this={fileInput} hidden type="file" accept="image/*" disabled={processing} onchange={(event) => {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (file) void onWallpaper(file);
+        input.value = '';
+      }} />
     </div>
-    <div class="wallpaper-position">
-      <span>Konum</span>
+
+    <SettingsRow label="Karartma" description="Metinlerin fotoğraf üzerinde okunabilmesi için." disabled={!hasWallpaper || processing}>
+      <span class="pref-slider">
+        <input type="range" min="0" max="0.75" step="0.01" bind:value={theme.wallpaperDim} disabled={!hasWallpaper || processing} aria-label="Karartma" aria-valuetext={`${Math.round(theme.wallpaperDim * 100)} yüzde`} />
+        <output>{Math.round(theme.wallpaperDim * 100)}%</output>
+      </span>
+    </SettingsRow>
+    <SettingsRow label="Bulanıklık" disabled={!hasWallpaper || processing}>
+      <span class="pref-slider">
+        <input type="range" min="0" max="20" step="1" bind:value={theme.wallpaperBlur} disabled={!hasWallpaper || processing} aria-label="Duvar kâğıdı bulanıklığı" aria-valuetext={`${theme.wallpaperBlur} piksel`} />
+        <output>{theme.wallpaperBlur} px</output>
+      </span>
+    </SettingsRow>
+    <SettingsRow label="Konum" description="Ekran fotoğraftan dar olduğunda öne çıkacak bölge." disabled={!hasWallpaper || processing}>
       <div class="position-picker" role="group" aria-label="Fotoğraf konumu">
         {#each positions as position, index}
-          <button type="button" aria-label={position.label} title={position.label} aria-pressed={theme.wallpaperPosition === position.value} onclick={() => (theme.wallpaperPosition = position.value)} onkeydown={(event) => movePosition(event, index)}>
+          <button type="button" aria-label={position.label} title={position.label} disabled={!hasWallpaper || processing} aria-pressed={theme.wallpaperPosition === position.value} onclick={() => (theme.wallpaperPosition = position.value)} onkeydown={(event) => movePosition(event, index)}>
             <span></span>
           </button>
         {/each}
       </div>
-    </div>
-  </fieldset>
+    </SettingsRow>
+  </SettingsGroup>
+  {#if error}<p class="form-error" role="alert">{error}</p>{/if}
 
-  <section class="settings-group" aria-labelledby="theme-title">
-    <h4 id="theme-title">Tema</h4>
-    <p class="settings-description">Açık, koyu veya cihazınızla birlikte değişen bir görünüm.</p>
-    <SegmentedToggle value={theme.mode} options={themeOptions} label="Tema" onChange={(mode) => setMode(mode as ThemeMode)} />
-  </section>
+  <SettingsGroup title="Tema">
+    <SettingsRow label="Görünüm" description="Sistem, cihazının açık/koyu ayarını izler.">
+      <SegmentedToggle value={theme.mode} options={themeOptions} label="Tema" onChange={(mode) => setMode(mode as ThemeMode)} />
+    </SettingsRow>
+  </SettingsGroup>
 
-  <section class="settings-group" aria-labelledby="accent-title">
-    <h4 id="accent-title">Vurgu rengi</h4>
-    <p class="settings-description">Seçili kontroller, odak halkaları ve vurgular bu rengi kullanır.</p>
-    <div class="accent-choices" role="radiogroup" aria-labelledby="accent-title">
-      <button
-        type="button"
-        role="radio"
-        class="accent-choice"
-        class:is-selected={photoAccent}
-        aria-checked={photoAccent}
-        disabled={!hasWallpaper || processing}
-        onclick={() => void chooseAccent('photo')}
-      >
-        <span class="accent-choice__radio" aria-hidden="true"></span>
-        <span class="accent-choice__copy">
-          <b>Fotoğraftan</b>
-          <small>{hasWallpaper ? 'Duvar kâğıdına uyan renk otomatik seçilir.' : 'Önce bir duvar kâğıdı seçin.'}</small>
-        </span>
-        {#if hasWallpaper}
-          <span class="accent-choice__swatch" style:background={photoAccent ? theme.primaryColor : 'var(--surface-active)'} aria-hidden="true"></span>
+  <SettingsGroup
+    title="Vurgu rengi"
+    footnote={hasWallpaper ? 'Seçili kontroller, odak halkaları ve vurgular bu rengi kullanır.' : '“Fotoğraftan” için önce bir duvar kâğıdı seç.'}
+  >
+    <SettingsRow label="Kaynak" description={photoAccent ? 'Duvar kâğıdına uyan renk otomatik seçilir.' : 'Kendi rengini seç.'}>
+      <SegmentedToggle
+        value={photoAccent ? 'photo' : 'custom'}
+        options={[
+          { value: 'photo', label: 'Fotoğraftan', icon: 'image', disabled: !hasWallpaper || processing },
+          { value: 'custom', label: 'Özel', icon: 'sliders', disabled: processing },
+        ]}
+        label="Vurgu rengi kaynağı"
+        onChange={(value) => void chooseAccent(value as 'photo' | 'custom')}
+      />
+    </SettingsRow>
+    <SettingsRow label="Renk" description={photoAccent ? 'Fotoğraftan alındı.' : ''} disabled={photoAccent}>
+      <ColorField compact label="Vurgu rengi" bind:value={theme.primaryColor} disabled={photoAccent || processing} />
+    </SettingsRow>
+  </SettingsGroup>
+
+  <SettingsGroup title="Yüzey renkleri">
+    <SettingsRow label="Kart">
+      <ColorField compact label="Kart rengi" bind:value={theme.cardColor} />
+    </SettingsRow>
+    <SettingsRow label="Arka plan" description="Duvar kâğıdı yokken görünür.">
+      <ColorField compact label="Arka plan rengi" bind:value={theme.pageBackgroundColor} />
+    </SettingsRow>
+    <SettingsRow label="İkincil metin">
+      <ColorField compact label="İkincil metin rengi" bind:value={theme.secondaryColor} />
+    </SettingsRow>
+    <SettingsRow label="Kenarlık">
+      <span class="pref-inline">
+        <SegmentedToggle value={theme.borderMode} options={[{ value: 'auto', label: 'Otomatik' }, { value: 'custom', label: 'Özel' }]} label="Kenarlık rengi kaynağı" onChange={(value) => (theme.borderMode = value as ThemePreferences['borderMode'])} />
+        {#if theme.borderMode === 'custom'}
+          <ColorField compact label="Kenarlık rengi" bind:value={theme.borderColor} />
         {/if}
-      </button>
+      </span>
+    </SettingsRow>
+  </SettingsGroup>
 
-      <div class="accent-choice accent-choice--custom" class:is-selected={!photoAccent}>
-        <button
-          type="button"
-          role="radio"
-          class="accent-choice__select"
-          aria-checked={!photoAccent}
-          disabled={processing}
-          onclick={() => void chooseAccent('custom')}
-        >
-          <span class="accent-choice__radio" aria-hidden="true"></span>
-          <span class="accent-choice__copy">
-            <b>Özel renk</b>
-            <small>Kendi renginizi seçin.</small>
-          </span>
-        </button>
-        <ColorField label="Özel vurgu rengi" bind:value={theme.primaryColor} disabled={photoAccent || processing} />
-      </div>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="colors-title">
-    <h4 id="colors-title">Yüzey renkleri</h4>
-    <div class="color-grid">
-      <ColorField label="Kart rengi" bind:value={theme.cardColor} />
-      <ColorField label="Arka plan rengi" bind:value={theme.pageBackgroundColor} />
-      <ColorField label="İkincil metin" bind:value={theme.secondaryColor} />
-      <div class="border-field">
-        <div class="border-field__head">
-          <span class="color-control__label">Kenarlık</span>
-          <SegmentedToggle value={theme.borderMode} options={[{ value: 'auto', label: 'Otomatik' }, { value: 'custom', label: 'Özel' }]} label="Kenarlık rengi kaynağı" onChange={(value) => (theme.borderMode = value as ThemePreferences['borderMode'])} />
-        </div>
-        <ColorField label="Kenarlık rengi" bind:value={theme.borderColor} disabled={theme.borderMode === 'auto'} />
-      </div>
-    </div>
-  </section>
-
-  <section class="settings-group" aria-labelledby="card-title">
-    <h4 id="card-title">Kart</h4>
-    <p class="settings-description">Sayfadaki kartların şeffaflığını ve arka plan bulanıklığını ayarlayın.</p>
-    <div class="settings-ranges settings-ranges--columns">
-      <label class="range-field"><span><b>Opaklık</b><output>{Math.round(theme.cardOpacity * 100)}%</output></span><input type="range" min="0.45" max="1" step="0.01" bind:value={theme.cardOpacity} aria-valuetext={`${Math.round(theme.cardOpacity * 100)} yüzde`} /></label>
-      <label class="range-field"><span><b>Bulanıklık</b><output>{theme.cardBlur} px</output></span><input type="range" min="0" max="24" step="1" bind:value={theme.cardBlur} aria-valuetext={`${theme.cardBlur} piksel`} /></label>
-    </div>
-  </section>
-
-  <div class="settings-group favorite-names-toggle">
-    <div><b>Favori isimlerini göster</b><p class="settings-description">Favori ve klasör adlarını ikonların altında gösterin.</p></div>
-    <Checkbox checked={theme.showFavoriteNames} onChange={(checked) => (theme.showFavoriteNames = checked)} label="Favori isimlerini göster" />
-  </div>
+  <SettingsGroup title="Kartlar">
+    <SettingsRow label="Opaklık">
+      <span class="pref-slider">
+        <input type="range" min="0.45" max="1" step="0.01" bind:value={theme.cardOpacity} aria-label="Kart opaklığı" aria-valuetext={`${Math.round(theme.cardOpacity * 100)} yüzde`} />
+        <output>{Math.round(theme.cardOpacity * 100)}%</output>
+      </span>
+    </SettingsRow>
+    <SettingsRow label="Bulanıklık" description="Kartların arkasındaki görüntüyü yumuşatır.">
+      <span class="pref-slider">
+        <input type="range" min="0" max="24" step="1" bind:value={theme.cardBlur} aria-label="Kart bulanıklığı" aria-valuetext={`${theme.cardBlur} piksel`} />
+        <output>{theme.cardBlur} px</output>
+      </span>
+    </SettingsRow>
+    <SettingsRow label="Favori isimleri" description="Favori ve klasör adlarını ikonların altında göster.">
+      <Switch label="Favori isimlerini göster" checked={theme.showFavoriteNames} onChange={(checked) => (theme.showFavoriteNames = checked)} />
+    </SettingsRow>
+  </SettingsGroup>
 </section>

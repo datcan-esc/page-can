@@ -54,3 +54,19 @@
 .color-control--disabled input {
   cursor: not-allowed;
 }
+
+.color-control--compact .color-control__inputs > input[type="color"] {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.color-control--compact .color-control__inputs .input-field {
+  width: 96px;
+  flex: 0 0 auto;
+}
+
+.color-control--compact .input-control {
+  min-height: 30px;
+}
